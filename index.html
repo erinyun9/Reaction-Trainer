@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -69,40 +69,45 @@
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
   <div id="app" class="max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
     <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
       <div class="flex items-center gap-2.5 min-w-0">
         <div id="header-badge" class="px-2.5 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm tabular-nums shrink-0">
           1-4
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <h1 data-i18n="appTitle" class="text-base sm:text-lg font-semibold leading-tight truncate">反应训练器</h1>
-            <span class="px-1.5 py-0.5 rounded-md text-xs font-mono bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">v3.9</span>
+            <h1 data-i18n="appTitle" class="text-base sm:text-lg font-semibold leading-tight truncate">Reaction Trainer</h1>
+            <span class="px-1.5 py-0.5 rounded-md text-xs font-mono bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">v4.0</span>
           </div>
-          <p data-i18n="appSubtitle" class="text-xs text-[var(--muted-foreground)] truncate">随机数字语音播报与多组间歇计时</p>
+          <p data-i18n="appSubtitle" class="text-xs text-[var(--muted-foreground)] truncate">Random number voice caller &amp; interval workout timer</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <!-- Bilingual UI Switch -->
-        <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-xs" role="group" aria-label="Interface language">
-          <button id="btn-ui-zh" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer transition">中文</button>
-          <button id="btn-ui-en" type="button" class="px-2.5 py-1.5 font-medium cursor-pointer transition">EN</button>
+        <!-- Prominent Bilingual UI & Voice Switch -->
+        <div
+          class="inline-flex items-center gap-1 rounded-xl p-0.5 bg-[var(--secondary)] border-2 border-[var(--primary)] shadow-sm text-xs sm:text-sm"
+          role="group"
+          aria-label="Interface and voice language"
+        >
+          <span class="pl-2 pr-0.5 text-xs select-none" aria-hidden="true">🌐</span>
+          <button id="btn-ui-en" type="button" class="px-3 py-1 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">EN</button>
+          <button id="btn-ui-zh" type="button" class="px-3 py-1 rounded-lg font-semibold text-[var(--foreground)] hover:opacity-80 cursor-pointer transition">中文</button>
         </div>
         <button
           id="btn-test-voice"
           type="button"
           data-i18n="testVoice"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
         >
-          测试语音
+          Test Voice
         </button>
         <button
           id="btn-focus-mode"
           type="button"
-          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
-          aria-pressed="false"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer"
+          aria-pressed="true"
         >
-          专注大屏
+          Show Settings
         </button>
       </div>
     </header>
@@ -116,11 +121,11 @@
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] shrink-0"></span>
-          <span id="status-label" class="font-semibold text-[var(--muted-foreground)] truncate">就绪</span>
+          <span id="status-label" class="font-semibold text-[var(--muted-foreground)] truncate">Ready</span>
         </div>
         <div class="flex items-center gap-3 font-mono tabular-nums text-[var(--muted-foreground)]">
-          <span id="stat-set" class="font-semibold text-[var(--foreground)]">第 1 / 4 组</span>
-          <span id="stat-rounds">播报: 0</span>
+          <span id="stat-set" class="font-semibold text-[var(--foreground)]">Set 1 / 4</span>
+          <span id="stat-rounds">Calls: 0</span>
           <span id="stat-clock" class="text-sm font-bold text-[var(--foreground)]">00:45</span>
         </div>
       </div>
@@ -128,7 +133,7 @@
       <!-- Central Stage Display -->
       <div
         id="stage-display"
-        class="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] py-7 sm:py-10 px-4 text-center transition-all duration-200 min-h-[250px] sm:min-h-[300px]"
+        class="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] py-7 sm:py-10 px-4 text-center transition-all duration-200 min-h-[250px] sm:min-h-[380px]"
       >
         <div id="pulse-ring" class="pointer-events-none absolute inset-3 rounded-2xl border-2 border-transparent opacity-0"></div>
 
@@ -286,8 +291,8 @@
       </div>
     </section>
 
-    <!-- Setup Panels (Hidden in Focus View) -->
-    <div id="setup-panels" class="space-y-4">
+    <!-- Setup Panels (Hidden by default in Focus View) -->
+    <div id="setup-panels" class="hidden space-y-4">
       <!-- Core Daily Settings -->
       <section id="callouts-settings-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 transition-opacity">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -653,7 +658,7 @@
         } catch { /* ignore */ }
       })();
 
-      const STORAGE_KEY = 'reaction_trainer_v7';
+      const STORAGE_KEY = 'reaction_trainer_v8';
       const MIN_COUNT = 2;
       const MAX_COUNT = 20;
       const QUICK_COUNTS = [2, 3, 4, 6, 8, 10];
@@ -682,6 +687,8 @@
           idleMutedBanner: '纯计时器模式 · 数字播报已静音',
           idleHeadlineNormal: '下方可随时调整数字范围、节奏与组数，点击开始即可训练。',
           idleHeadlineMuted: '设置单组时长、组数与休息时间后，点击开始即可计时。',
+          idleHeadlineFocusNormal: '点击「开始训练」即可开始，或点右上角「显示设置」调整参数。',
+          idleHeadlineFocusMuted: '点击「开始训练」即可开始计时，或点右上角「显示设置」调整参数。',
           getReadyTag: '准备开始',
           workPhaseCall: '当前数字',
           workPhaseTimer: '本组计时',
@@ -809,6 +816,8 @@
           idleMutedBanner: 'Timer-Only Mode · Number Callouts Muted',
           idleHeadlineNormal: 'Adjust numbers, pace, and sets below, then press Start.',
           idleHeadlineMuted: 'Set work duration, sets, and rest below, then press Start.',
+          idleHeadlineFocusNormal: 'Press Start Drill to begin, or tap "Show Settings" above to customize.',
+          idleHeadlineFocusMuted: 'Press Start Drill to begin timing, or tap "Show Settings" above to customize.',
           getReadyTag: 'Get Ready',
           workPhaseCall: 'CALL',
           workPhaseTimer: 'WORK TIMER',
@@ -938,7 +947,7 @@
       };
 
       const DEFAULT_CONFIG = {
-        uiLang: 'zh',
+        uiLang: 'en',
         numberCount: 4,
         intervalMode: 'random', // random | fixed
         minDelay: 1.0,
@@ -949,7 +958,7 @@
         totalSets: 4,
         restSec: 15,
         targetCalls: 20,
-        lang: 'zh-CN',
+        lang: 'en-US',
         voiceURI: '',
         audioMode: 'voice_chime', // voice_chime | voice_only | chime_only
         rate: 1.05,
@@ -973,7 +982,10 @@
           let raw = localStorage.getItem(STORAGE_KEY);
           let migratedFrom = null;
           if (!raw) {
-            if (localStorage.getItem('reaction_trainer_v6')) {
+            if (localStorage.getItem('reaction_trainer_v7')) {
+              raw = localStorage.getItem('reaction_trainer_v7');
+              migratedFrom = 'v7';
+            } else if (localStorage.getItem('reaction_trainer_v6')) {
               raw = localStorage.getItem('reaction_trainer_v6');
               migratedFrom = 'v6';
             } else if (localStorage.getItem('reaction_trainer_v5')) {
@@ -993,22 +1005,24 @@
           if (!raw) return { ...DEFAULT_CONFIG };
           const parsed = JSON.parse(raw);
           const cfg = { ...DEFAULT_CONFIG, ...parsed };
-          cfg.uiLang = cfg.uiLang === 'en' ? 'en' : 'zh';
+          cfg.uiLang = cfg.uiLang === 'zh' ? 'zh' : 'en';
           cfg.numberCount = clampInt(cfg.numberCount, MIN_COUNT, MAX_COUNT, 4);
           cfg.workSec = clampInt(cfg.workSec, 1, 600, 45);
           cfg.totalSets = clampInt(cfg.totalSets, 1, 20, 4);
           cfg.restSec = clampInt(cfg.restSec, 0, 180, 15);
           cfg.targetCalls = clampInt(cfg.targetCalls, 1, 500, 20);
           if (migratedFrom) {
-            cfg.numberCount = 4;
+            cfg.uiLang = 'en';
+            cfg.lang = 'en-US';
+            cfg.voiceURI = '';
             cfg.voiceCues = true;
-            if (migratedFrom !== 'v6') {
+            if (migratedFrom !== 'v7') {
+              cfg.numberCount = 4;
+            }
+            if (migratedFrom !== 'v7' && migratedFrom !== 'v6') {
               cfg.cueVolume = 1.0;
             }
-            if (migratedFrom !== 'v6' && migratedFrom !== 'v5') {
-              cfg.voiceURI = '';
-            }
-            if (migratedFrom !== 'v6' && migratedFrom !== 'v5' && migratedFrom !== 'v4') {
+            if (migratedFrom !== 'v7' && migratedFrom !== 'v6' && migratedFrom !== 'v5' && migratedFrom !== 'v4') {
               cfg.cueStyle = 'soft';
             }
           }
@@ -1040,7 +1054,7 @@
       const brokenVoiceURIs = new Set();
 
       function dict() {
-        return I18N[config.uiLang] || I18N.zh;
+        return I18N[config.uiLang] || I18N.en;
       }
 
       function effectiveCueLang() {
@@ -1090,7 +1104,7 @@
       let restReadySpoken = false;
       let workTimerStarted = false;
 
-      let focusMode = false;
+      let focusMode = true;
       let advancedOpen = false;
       let audioCtx = null;
       let cueBus = null;
@@ -1214,6 +1228,14 @@
         advancedChevron: document.getElementById('advanced-chevron')
       };
 
+      function applyFocusModeUI() {
+        const d = dict();
+        el.setupPanels.classList.toggle('hidden', focusMode);
+        el.btnFocusMode.setAttribute('aria-pressed', String(focusMode));
+        el.btnFocusMode.textContent = focusMode ? d.focusOff : d.focusOn;
+        el.stageDisplay.classList.toggle('sm:min-h-[380px]', focusMode);
+      }
+
       // Apply static UI strings for active UI language (zh / en)
       function applyUiLanguage() {
         const d = dict();
@@ -1227,14 +1249,14 @@
           }
         });
 
-        el.btnUiZh.className = config.uiLang === 'zh'
-          ? 'px-2.5 py-1.5 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
-          : 'px-2.5 py-1.5 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
         el.btnUiEn.className = config.uiLang === 'en'
-          ? 'px-2.5 py-1.5 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
-          : 'px-2.5 py-1.5 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
+          ? 'px-3 py-1 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer transition'
+          : 'px-3 py-1 rounded-lg font-semibold text-[var(--foreground)] hover:opacity-80 cursor-pointer transition';
+        el.btnUiZh.className = config.uiLang === 'zh'
+          ? 'px-3 py-1 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer transition'
+          : 'px-3 py-1 rounded-lg font-semibold text-[var(--foreground)] hover:opacity-80 cursor-pointer transition';
 
-        el.btnFocusMode.textContent = focusMode ? d.focusOff : d.focusOn;
+        applyFocusModeUI();
         el.stopHeadline.textContent = d.stopBig;
 
         // Update auto voice option text without wiping selected voice
@@ -1984,13 +2006,13 @@
 
         if (muted) {
           el.idleBadges.innerHTML = `<span class="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${d.idleMutedBanner}</span>`;
-          el.idleHeadline.textContent = d.idleHeadlineMuted;
+          el.idleHeadline.textContent = focusMode ? d.idleHeadlineFocusMuted : d.idleHeadlineMuted;
         } else {
           el.idleBadges.innerHTML = Array.from({ length: config.numberCount }, (_, i) => {
             const n = i + 1;
             return `<span class="${toneClass(n)} tone-solid-bg text-[var(--primary-foreground)] w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm tabular-nums">${n}</span>`;
           }).join('');
-          el.idleHeadline.textContent = d.idleHeadlineNormal;
+          el.idleHeadline.textContent = focusMode ? d.idleHeadlineFocusNormal : d.idleHeadlineNormal;
         }
 
         // Interval controls
@@ -2769,10 +2791,8 @@
 
       el.btnFocusMode.addEventListener('click', () => {
         focusMode = !focusMode;
-        el.setupPanels.classList.toggle('hidden', focusMode);
-        el.btnFocusMode.setAttribute('aria-pressed', String(focusMode));
-        el.btnFocusMode.textContent = focusMode ? dict().focusOff : dict().focusOn;
-        el.stageDisplay.classList.toggle('sm:min-h-[380px]', focusMode);
+        applyFocusModeUI();
+        renderAllSettings();
       });
 
       el.toggleMuteCallouts.addEventListener('change', (e) => {
