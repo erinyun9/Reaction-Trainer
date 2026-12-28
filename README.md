@@ -1,6 +1,6 @@
 # Reaction Trainer
 
-A hands-free random number voice caller and strict interval workout timer for adults and kids.
+A hands-free random number voice caller and strict interval workout timer.
 
 **Live App:** https://erinyun9.github.io/Reaction-Trainer/
 
