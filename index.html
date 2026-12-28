@@ -598,8 +598,8 @@
                   <input id="toggle-no-repeat" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
                 </label>
                 <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
-                  <span data-i18n="preCountdownLabel" class="text-[var(--foreground)]">开场前 3-2-1 倒计时（可选）</span>
-                  <input id="toggle-countdown" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+                  <span data-i18n="preCountdownLabel" class="text-[var(--foreground)]">3-2-1 countdown before start</span>
+                  <input id="toggle-countdown" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
                 </label>
                 <div class="pt-1 flex justify-end">
                   <button
@@ -680,7 +680,7 @@
         } catch { /* ignore */ }
       })();
 
-      const STORAGE_KEY = 'reaction_trainer_v8';
+      const STORAGE_KEY = 'reaction_trainer_v9';
       const MIN_COUNT = 2;
       const MAX_COUNT = 20;
       const QUICK_COUNTS = [2, 3, 4, 6, 8, 10];
@@ -745,7 +745,7 @@
           resetDefaults: '恢复默认',
           numberRangeLabel: '数字范围 (1 到 N)',
           noRepeatLabel: '避免连续重复同一数字',
-          preCountdownLabel: '开场前 3-2-1 倒计时（可选）',
+          preCountdownLabel: '开场前 3-2-1 倒计时',
           callIntervalLabel: '播报间隔',
           modeRandom: '随机区间',
           modeFixed: '固定秒数',
@@ -880,7 +880,7 @@
           resetDefaults: 'Reset defaults',
           numberRangeLabel: 'Number Range (1 to N)',
           noRepeatLabel: 'Avoid repeating same number twice',
-          preCountdownLabel: '3-2-1 countdown before start (optional)',
+          preCountdownLabel: '3-2-1 countdown before start',
           callIntervalLabel: 'Call Interval',
           modeRandom: 'Random Range',
           modeFixed: 'Fixed',
@@ -997,7 +997,7 @@
         audioMode: 'voice_chime', // voice_chime | voice_only | chime_only
         rate: 1.05,
         noRepeat: false,
-        countdownEnabled: false,
+        countdownEnabled: true,
         keepAwake: true,
         muteCallouts: false,
         transitionCues: true,
@@ -1017,7 +1017,10 @@
           let raw = localStorage.getItem(STORAGE_KEY);
           let migratedFrom = null;
           if (!raw) {
-            if (localStorage.getItem('reaction_trainer_v7')) {
+            if (localStorage.getItem('reaction_trainer_v8')) {
+              raw = localStorage.getItem('reaction_trainer_v8');
+              migratedFrom = 'v8';
+            } else if (localStorage.getItem('reaction_trainer_v7')) {
               raw = localStorage.getItem('reaction_trainer_v7');
               migratedFrom = 'v7';
             } else if (localStorage.getItem('reaction_trainer_v6')) {
@@ -1048,17 +1051,20 @@
           cfg.targetCalls = clampInt(cfg.targetCalls, 1, 500, 20);
           cfg.keepAwake = parsed.keepAwake !== false;
           if (migratedFrom) {
-            cfg.uiLang = 'en';
-            cfg.lang = 'en-US';
-            cfg.voiceURI = '';
+            cfg.countdownEnabled = true;
             cfg.voiceCues = true;
-            if (migratedFrom !== 'v7') {
+            if (migratedFrom !== 'v8') {
+              cfg.uiLang = 'en';
+              cfg.lang = 'en-US';
+              cfg.voiceURI = '';
+            }
+            if (migratedFrom !== 'v8' && migratedFrom !== 'v7') {
               cfg.numberCount = 4;
             }
-            if (migratedFrom !== 'v7' && migratedFrom !== 'v6') {
+            if (migratedFrom !== 'v8' && migratedFrom !== 'v7' && migratedFrom !== 'v6') {
               cfg.cueVolume = 1.0;
             }
-            if (migratedFrom !== 'v7' && migratedFrom !== 'v6' && migratedFrom !== 'v5' && migratedFrom !== 'v4') {
+            if (migratedFrom !== 'v8' && migratedFrom !== 'v7' && migratedFrom !== 'v6' && migratedFrom !== 'v5' && migratedFrom !== 'v4') {
               cfg.cueStyle = 'soft';
             }
           }
@@ -2588,7 +2594,7 @@
         updateWorkHintAndMode();
       }
 
-      function startWorkSet(durationOverrideMs, isResuming = false, callDelayOverrideMs = null) {
+      function startWorkSet(durationOverrideMs, isResuming = false, callDelayOverrideMs = null, skipLeadIn = false) {
         if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
         if (callTimer) { clearTimeout(callTimer); callTimer = null; }
         clearRestWarnTimers();
@@ -2596,8 +2602,8 @@
         phase = 'work';
         pausedFromPhase = null;
         const durationMs = typeof durationOverrideMs === 'number' ? durationOverrideMs : config.workSec * 1000;
-        // Pre-start ready pause applies ONLY before Set 1 begins; Sets 2+ lock strictly to the exact phase boundary
-        const waitBeforeClock = !isResuming && currentSet === 1;
+        // Pre-start ready pause applies ONLY before Set 1 when 3-2-1 countdown didn't already run
+        const waitBeforeClock = !isResuming && currentSet === 1 && !skipLeadIn;
 
         if (!isResuming) {
           currentNum = null;
@@ -2825,7 +2831,14 @@
           : (config.muteCallouts ? d.countdownSubTimer : d.countdownSubCalls);
         updatePhaseUI();
 
-        // Optional pre-start visual 3-2-1 with pure tones only (no confusing spoken numbers)
+        // Speak opening prompt synchronously inside Start tap (also unlocks iOS speech) while visual 3-2-1 runs with pure tones
+        playSetStartCue({
+          setNum: 1,
+          totalSets: config.totalSets,
+          tone: false,
+          voice: true
+        });
+
         let step = 3;
         function runStep() {
           if (phase !== 'countdown') return;
@@ -2838,7 +2851,7 @@
             step -= 1;
             countdownTimer = setTimeout(runStep, 850);
           } else {
-            startWorkSet();
+            startWorkSet(null, false, null, true);
           }
         }
         runStep();
