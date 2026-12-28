@@ -129,6 +129,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] shrink-0"></span>
           <span id="status-label" class="font-semibold text-[var(--muted-foreground)] truncate">Ready</span>
+          <span id="wakelock-pill" data-i18n="wakeLockActivePill" class="hidden px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">Screen Awake</span>
         </div>
         <div class="flex items-center gap-3 font-mono tabular-nums text-[var(--muted-foreground)]">
           <span id="stat-set" class="font-semibold text-[var(--foreground)]">Set 1 / 4</span>
@@ -586,6 +587,13 @@
 
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
                 <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                  <span data-i18n="keepAwakeLabel" class="text-[var(--foreground)]">Keep screen awake during workout</span>
+                  <input id="toggle-keep-awake" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+                </label>
+                <p id="wakelock-unsupported-note" data-i18n="wakeLockUnsupported" class="hidden text-[11px] text-[var(--muted-foreground)]">
+                  Keep-awake is not supported in this browser; open in Safari / Chrome or extend auto-lock.
+                </p>
+                <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
                   <span data-i18n="noRepeatLabel" class="text-[var(--foreground)]">避免连续重复同一数字</span>
                   <input id="toggle-no-repeat" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
                 </label>
@@ -811,7 +819,10 @@
           styleShortBell: '铃声',
           styleShortWhistle: '轻哨',
           audioHelpUnsupported: '当前内置浏览器不支持语音播报：请点右上角菜单选择「在 Safari / Chrome 中打开」。',
-          audioHelpHint: '没有声音？iPhone 请关闭机身侧边静音键；如果是从聊天软件打开的，请选择「在 Safari / Chrome 中打开」。'
+          audioHelpHint: '没有声音？iPhone 请关闭机身侧边静音键；如果是从聊天软件打开的，请选择「在 Safari / Chrome 中打开」。',
+          keepAwakeLabel: '训练中保持亮屏（防息屏）',
+          wakeLockActivePill: '☀️ 防息屏',
+          wakeLockUnsupported: '当前浏览器不支持自动防息屏，建议在 Safari / Chrome 中打开或调长系统自动锁屏时间。'
         },
         en: {
           docTitle: 'Reaction Trainer',
@@ -943,7 +954,10 @@
           styleShortBell: 'Bell',
           styleShortWhistle: 'Whistle',
           audioHelpUnsupported: 'Built-in voice is unavailable in this in-app browser. Open this link in Safari or Chrome for voice callouts.',
-          audioHelpHint: 'No audio? On iPhone, switch off Silent Mode (side mute switch), or open this link in Safari / Chrome instead of an in-app browser.'
+          audioHelpHint: 'No audio? On iPhone, switch off Silent Mode (side mute switch), or open this link in Safari / Chrome instead of an in-app browser.',
+          keepAwakeLabel: 'Keep screen awake during workout',
+          wakeLockActivePill: '☀️ Screen Awake',
+          wakeLockUnsupported: 'Auto keep-awake is unavailable in this browser; open in Safari / Chrome or extend auto-lock.'
         }
       };
 
@@ -984,6 +998,7 @@
         rate: 1.05,
         noRepeat: false,
         countdownEnabled: false,
+        keepAwake: true,
         muteCallouts: false,
         transitionCues: true,
         voiceCues: true,
@@ -1031,6 +1046,7 @@
           cfg.totalSets = clampInt(cfg.totalSets, 1, 20, 4);
           cfg.restSec = clampInt(cfg.restSec, 0, 180, 15);
           cfg.targetCalls = clampInt(cfg.targetCalls, 1, 500, 20);
+          cfg.keepAwake = parsed.keepAwake !== false;
           if (migratedFrom) {
             cfg.uiLang = 'en';
             cfg.lang = 'en-US';
@@ -1243,6 +1259,9 @@
         voiceDiag: document.getElementById('voice-diag'),
         speechWarning: document.getElementById('speech-warning'),
         stageAudioHint: document.getElementById('stage-audio-hint'),
+        wakeLockPill: document.getElementById('wakelock-pill'),
+        toggleKeepAwake: document.getElementById('toggle-keep-awake'),
+        wakeLockUnsupportedNote: document.getElementById('wakelock-unsupported-note'),
         btnToggleAdvanced: document.getElementById('btn-toggle-advanced'),
         advancedPanel: document.getElementById('advanced-settings-panel'),
         advancedSummary: document.getElementById('advanced-summary'),
@@ -1252,6 +1271,73 @@
       let audioHelpMode = ''; // '' | 'unsupported' | 'hint'
       let mobileAudioUnlocked = false;
       let silentUnlockAudioEl = null;
+
+      // Screen Wake Lock API (keeps phone screen awake during active workouts on iOS Safari 16.4+ & Android Chrome)
+      const wakeLockSupported = typeof navigator !== 'undefined' && 'wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function';
+      let wakeLockSentinel = null;
+
+      function isWorkoutActiveForWakeLock() {
+        return phase === 'countdown' || phase === 'work' || phase === 'set_end' || phase === 'rest';
+      }
+
+      function renderWakeLockUI() {
+        const isHeld = Boolean(wakeLockSentinel && !wakeLockSentinel.released);
+        if (el.wakeLockPill) {
+          el.wakeLockPill.classList.toggle('hidden', !isHeld);
+        }
+        if (el.wakeLockUnsupportedNote) {
+          el.wakeLockUnsupportedNote.classList.toggle('hidden', wakeLockSupported || !config.keepAwake);
+        }
+      }
+
+      async function acquireWakeLock() {
+        if (!config.keepAwake || !wakeLockSupported || !isWorkoutActiveForWakeLock()) {
+          renderWakeLockUI();
+          return;
+        }
+        if (wakeLockSentinel && !wakeLockSentinel.released) {
+          renderWakeLockUI();
+          return;
+        }
+        try {
+          const sentinel = await navigator.wakeLock.request('screen');
+          if (!config.keepAwake || !isWorkoutActiveForWakeLock()) {
+            sentinel.release().catch(() => {});
+            renderWakeLockUI();
+            return;
+          }
+          wakeLockSentinel = sentinel;
+          sentinel.addEventListener('release', () => {
+            if (wakeLockSentinel === sentinel) {
+              wakeLockSentinel = null;
+            }
+            renderWakeLockUI();
+          });
+          renderWakeLockUI();
+        } catch {
+          wakeLockSentinel = null;
+          renderWakeLockUI();
+        }
+      }
+
+      function releaseWakeLock() {
+        if (wakeLockSentinel) {
+          const ref = wakeLockSentinel;
+          wakeLockSentinel = null;
+          try {
+            ref.release().catch(() => {});
+          } catch { /* ignore */ }
+        }
+        renderWakeLockUI();
+      }
+
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && config.keepAwake && isWorkoutActiveForWakeLock()) {
+            acquireWakeLock();
+          }
+        });
+      }
 
       function renderStageAudioHint() {
         if (!el.stageAudioHint) return;
@@ -2161,6 +2247,8 @@
         el.valRate.textContent = `${Number(config.rate).toFixed(2)}x`;
         el.toggleNoRepeat.checked = config.noRepeat;
         el.toggleCountdown.checked = config.countdownEnabled;
+        el.toggleKeepAwake.checked = config.keepAwake;
+        renderWakeLockUI();
         el.toggleTransitionCues.checked = config.transitionCues;
         el.toggleVoiceCues.checked = config.voiceCues;
         el.inputCueVol.value = String(config.cueVolume);
@@ -2725,11 +2813,13 @@
 
         if (!config.countdownEnabled) {
           startWorkSet();
+          acquireWakeLock();
           return;
         }
 
         const d = dict();
         phase = 'countdown';
+        acquireWakeLock();
         el.countdownSub.textContent = config.sessionMode === 'timed'
           ? d.countdownSubTimed(config.totalSets, config.workSec)
           : (config.muteCallouts ? d.countdownSubTimer : d.countdownSubCalls);
@@ -2773,6 +2863,7 @@
         clearAllTimers();
         cancelSpeech();
         phase = 'paused';
+        releaseWakeLock();
         updatePhaseUI();
       }
 
@@ -2785,8 +2876,10 @@
             true,
             remainingCallMsOnPause
           );
+          acquireWakeLock();
         } else if (pausedFromPhase === 'rest') {
           startRestPhase(remainingPhaseMsOnPause, true);
+          acquireWakeLock();
         }
       }
 
@@ -2806,6 +2899,7 @@
         workTimerStarted = false;
         currentNum = null;
         currentSet = 1;
+        releaseWakeLock();
         updatePhaseUI();
       }
 
@@ -2817,6 +2911,7 @@
         clearAllTimers();
         phase = 'complete';
         pausedFromPhase = null;
+        releaseWakeLock();
 
         playCompleteCue();
         updatePhaseUI();
@@ -2901,6 +2996,15 @@
       el.btnCountInc.addEventListener('click', () => setNumberCount(config.numberCount + 1));
       el.inputNumberCount.addEventListener('change', (e) => setNumberCount(e.target.value));
 
+      el.toggleKeepAwake.addEventListener('change', (e) => {
+        config.keepAwake = e.target.checked;
+        saveConfig();
+        if (config.keepAwake && isWorkoutActiveForWakeLock()) {
+          acquireWakeLock();
+        } else {
+          releaseWakeLock();
+        }
+      });
       el.toggleNoRepeat.addEventListener('change', (e) => {
         config.noRepeat = e.target.checked;
         saveConfig();
