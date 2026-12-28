@@ -572,9 +572,9 @@
                     aria-label="Transition sound style"
                     class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] text-xs cursor-pointer"
                   >
-                    <option value="soft" data-i18n="styleSoft">柔和提示音（推荐）</option>
-                    <option value="bell" data-i18n="styleBell">温和铃声</option>
-                    <option value="whistle" data-i18n="styleWhistle">轻柔哨声</option>
+                    <option value="whistle" data-i18n="styleWhistle" selected>Gentle Whistle (Default)</option>
+                    <option value="soft" data-i18n="styleSoft">Soft Chime</option>
+                    <option value="bell" data-i18n="styleBell">Warm Bell</option>
                   </select>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button id="btn-test-stop-cue" type="button" data-i18n="testStop" class="px-2 py-1 rounded-md bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">测停止</button>
@@ -680,7 +680,7 @@
         } catch { /* ignore */ }
       })();
 
-      const STORAGE_KEY = 'reaction_trainer_v9';
+      const STORAGE_KEY = 'reaction_trainer_v10';
       const MIN_COUNT = 2;
       const MAX_COUNT = 20;
       const QUICK_COUNTS = [2, 3, 4, 6, 8, 10];
@@ -777,9 +777,9 @@
           transitionToneLabel: '切换音效（停 / 准备 / 开始）',
           voiceAnnounceLabel: '状态语音播报（休息 / 准备 / 开始 / 完成）',
           cueVolLabel: '提示音量',
-          styleSoft: '柔和提示音（推荐）',
+          styleSoft: '柔和提示音',
           styleBell: '温和铃声',
-          styleWhistle: '轻柔哨声',
+          styleWhistle: '轻柔哨声（默认）',
           testStop: '测停止',
           testReady: '测准备',
           testGo: '测开始',
@@ -912,9 +912,9 @@
           transitionToneLabel: 'Transition tones (Stop / Ready / Go)',
           voiceAnnounceLabel: 'Voice announcements (Rest / Ready / Go / Done)',
           cueVolLabel: 'Cue Volume',
-          styleSoft: 'Soft Chime (Default)',
+          styleSoft: 'Soft Chime',
           styleBell: 'Warm Bell',
-          styleWhistle: 'Gentle Whistle',
+          styleWhistle: 'Gentle Whistle (Default)',
           testStop: 'Test Stop',
           testReady: 'Test Ready',
           testGo: 'Test Go',
@@ -1003,7 +1003,7 @@
         transitionCues: true,
         voiceCues: true,
         cueVolume: 1.0,
-        cueStyle: 'soft' // soft | bell | whistle
+        cueStyle: 'whistle' // whistle | soft | bell
       };
 
       function clampInt(val, min, max, fallback) {
@@ -1017,7 +1017,10 @@
           let raw = localStorage.getItem(STORAGE_KEY);
           let migratedFrom = null;
           if (!raw) {
-            if (localStorage.getItem('reaction_trainer_v8')) {
+            if (localStorage.getItem('reaction_trainer_v9')) {
+              raw = localStorage.getItem('reaction_trainer_v9');
+              migratedFrom = 'v9';
+            } else if (localStorage.getItem('reaction_trainer_v8')) {
               raw = localStorage.getItem('reaction_trainer_v8');
               migratedFrom = 'v8';
             } else if (localStorage.getItem('reaction_trainer_v7')) {
@@ -1051,25 +1054,25 @@
           cfg.targetCalls = clampInt(cfg.targetCalls, 1, 500, 20);
           cfg.keepAwake = parsed.keepAwake !== false;
           if (migratedFrom) {
-            cfg.countdownEnabled = true;
+            cfg.cueStyle = 'whistle';
             cfg.voiceCues = true;
-            if (migratedFrom !== 'v8') {
+            if (migratedFrom !== 'v9') {
+              cfg.countdownEnabled = true;
+            }
+            if (migratedFrom !== 'v9' && migratedFrom !== 'v8') {
               cfg.uiLang = 'en';
               cfg.lang = 'en-US';
               cfg.voiceURI = '';
             }
-            if (migratedFrom !== 'v8' && migratedFrom !== 'v7') {
+            if (migratedFrom !== 'v9' && migratedFrom !== 'v8' && migratedFrom !== 'v7') {
               cfg.numberCount = 4;
             }
-            if (migratedFrom !== 'v8' && migratedFrom !== 'v7' && migratedFrom !== 'v6') {
+            if (migratedFrom !== 'v9' && migratedFrom !== 'v8' && migratedFrom !== 'v7' && migratedFrom !== 'v6') {
               cfg.cueVolume = 1.0;
-            }
-            if (migratedFrom !== 'v8' && migratedFrom !== 'v7' && migratedFrom !== 'v6' && migratedFrom !== 'v5' && migratedFrom !== 'v4') {
-              cfg.cueStyle = 'soft';
             }
           }
           if (!['soft', 'bell', 'whistle'].includes(cfg.cueStyle)) {
-            cfg.cueStyle = 'soft';
+            cfg.cueStyle = 'whistle';
           }
           cfg.cueVolume = Math.max(0.1, Math.min(1.0, parseFloat(cfg.cueVolume) || 1.0));
           return cfg;
@@ -1485,7 +1488,7 @@
         }
       }
 
-      function playGentleWhistle(delaySec, durationSec, baseFreq = 1850, volume = 0.2) {
+      function playGentleWhistle(delaySec, durationSec, baseFreq = 2320, volume = 0.42) {
         const ctx = ensureAudio();
         const dest = getCueBus();
         if (!ctx || !dest) return;
@@ -1494,35 +1497,51 @@
           const endAt = startAt + durationSec;
 
           const carrier = ctx.createOscillator();
+          const overtone = ctx.createOscillator();
           const lfo = ctx.createOscillator();
           const lfoGain = ctx.createGain();
           const gain = ctx.createGain();
+          const overtoneGain = ctx.createGain();
 
+          // Crisp coach-whistle pitch rise + authentic pea-whistle trill (distinct yet smooth, no harsh clipping)
           carrier.type = 'sine';
-          carrier.frequency.setValueAtTime(baseFreq * 0.96, startAt);
-          carrier.frequency.exponentialRampToValueAtTime(baseFreq, startAt + 0.04);
+          carrier.frequency.setValueAtTime(baseFreq * 0.94, startAt);
+          carrier.frequency.exponentialRampToValueAtTime(baseFreq, startAt + 0.025);
+
+          overtone.type = 'triangle';
+          overtone.frequency.setValueAtTime(baseFreq * 1.004, startAt);
 
           lfo.type = 'sine';
-          lfo.frequency.setValueAtTime(24, startAt);
-          lfoGain.gain.setValueAtTime(32, startAt);
+          lfo.frequency.setValueAtTime(32, startAt);
+          lfoGain.gain.setValueAtTime(68, startAt);
           lfo.connect(lfoGain);
           lfoGain.connect(carrier.frequency);
+          lfoGain.connect(overtone.frequency);
 
-          const holdEnd = Math.max(startAt + 0.04, endAt - 0.06);
+          const holdEnd = Math.max(startAt + 0.03, endAt - 0.045);
           gain.gain.setValueAtTime(0.0001, startAt);
-          gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.025);
-          gain.gain.setValueAtTime(volume * 0.85, holdEnd);
+          gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.015);
+          gain.gain.setValueAtTime(volume * 0.92, holdEnd);
           gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
 
+          overtoneGain.gain.setValueAtTime(0.0001, startAt);
+          overtoneGain.gain.exponentialRampToValueAtTime(volume * 0.22, startAt + 0.015);
+          overtoneGain.gain.setValueAtTime(volume * 0.18, holdEnd);
+          overtoneGain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
           carrier.connect(gain);
+          overtone.connect(overtoneGain);
           gain.connect(dest);
+          overtoneGain.connect(dest);
 
           carrier.start(startAt);
+          overtone.start(startAt);
           lfo.start(startAt);
           carrier.stop(endAt + 0.03);
+          overtone.stop(endAt + 0.03);
           lfo.stop(endAt + 0.03);
         } catch {
-          scheduleTone(baseFreq, durationSec, { delay: delaySec, type: 'sine', volume: 0.16 });
+          scheduleTone(baseFreq, durationSec, { delay: delaySec, type: 'sine', volume: 0.34 });
         }
       }
 
@@ -1995,9 +2014,9 @@
 
       function playSetStartToneOnly(force = false) {
         if (!force && !config.transitionCues) return;
-        const style = config.cueStyle || 'soft';
+        const style = config.cueStyle || 'whistle';
         if (style === 'whistle') {
-          playGentleWhistle(0, 0.26, 1850, 0.18);
+          playGentleWhistle(0, 0.28, 2360, 0.42);
         } else if (style === 'bell') {
           playWarmBell(0, 659.25, 0.24, 0.52);
         } else {
@@ -2008,10 +2027,10 @@
 
       function playSetEndToneOnly(force = false) {
         if (!force && !config.transitionCues) return;
-        const style = config.cueStyle || 'soft';
+        const style = config.cueStyle || 'whistle';
         if (style === 'whistle') {
-          playGentleWhistle(0, 0.14, 1780, 0.18);
-          playGentleWhistle(0.2, 0.34, 1700, 0.2);
+          playGentleWhistle(0, 0.15, 2320, 0.42);
+          playGentleWhistle(0.2, 0.36, 2240, 0.46);
         } else if (style === 'bell') {
           playWarmBell(0, 587.33, 0.25, 0.38);
           playWarmBell(0.2, 493.88, 0.26, 0.56);
@@ -2078,11 +2097,11 @@
       function playCompleteCue(options = {}) {
         const { force = false } = options;
         if (force || config.transitionCues) {
-          const style = config.cueStyle || 'soft';
+          const style = config.cueStyle || 'whistle';
           if (style === 'whistle') {
-            playGentleWhistle(0, 0.13, 1800, 0.18);
-            playGentleWhistle(0.18, 0.13, 1800, 0.18);
-            playGentleWhistle(0.36, 0.4, 1900, 0.22);
+            playGentleWhistle(0, 0.14, 2320, 0.42);
+            playGentleWhistle(0.18, 0.14, 2320, 0.42);
+            playGentleWhistle(0.36, 0.42, 2420, 0.48);
           } else if (style === 'bell') {
             playWarmBell(0, 523.25, 0.24, 0.42);
             playWarmBell(0.18, 659.25, 0.25, 0.42);
@@ -2259,13 +2278,13 @@
         el.toggleVoiceCues.checked = config.voiceCues;
         el.inputCueVol.value = String(config.cueVolume);
         el.valCueVol.textContent = `${Math.round((config.cueVolume || 1.0) * 100)}%`;
-        el.selectCueStyle.value = config.cueStyle || 'soft';
+        el.selectCueStyle.value = config.cueStyle || 'whistle';
 
         if (el.advancedSummary) {
           const langShort = config.lang === 'zh-CN' ? d.summaryVoiceZh : d.summaryVoiceEn;
           const styleShort = config.cueStyle === 'bell'
             ? d.styleShortBell
-            : (config.cueStyle === 'whistle' ? d.styleShortWhistle : d.styleShortSoft);
+            : (config.cueStyle === 'soft' ? d.styleShortSoft : d.styleShortWhistle);
           el.advancedSummary.textContent = `${langShort} · ${styleShort} · ${Number(config.rate).toFixed(2)}x`;
         }
 
