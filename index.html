@@ -2149,9 +2149,19 @@
       function pickNextNumber() {
         const total = config.numberCount;
         const candidates = Array.from({ length: total }, (_, i) => i + 1);
-        if (config.noRepeat && currentNum !== null && total > 1) {
-          const filtered = candidates.filter(n => n !== currentNum);
-          return filtered[Math.floor(Math.random() * filtered.length)];
+        if (total > 1) {
+          const last = history.length > 0 ? history[history.length - 1] : currentNum;
+          const hitMaxStreak = history.length >= 3
+            && history[history.length - 1] === last
+            && history[history.length - 2] === last
+            && history[history.length - 3] === last;
+          if ((config.noRepeat && currentNum !== null) || hitMaxStreak) {
+            const exclude = (config.noRepeat && currentNum !== null) ? currentNum : last;
+            const filtered = candidates.filter(n => n !== exclude);
+            if (filtered.length > 0) {
+              return filtered[Math.floor(Math.random() * filtered.length)];
+            }
+          }
         }
         return candidates[Math.floor(Math.random() * candidates.length)];
       }
