@@ -1,0 +1,3050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reaction Trainer</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes callPop {
+      0% { transform: scale(0.74); opacity: 0.35; }
+      60% { transform: scale(1.07); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.6; }
+      75% { transform: scale(1.1); opacity: 0; }
+      100% { transform: scale(1.1); opacity: 0; }
+    }
+    @keyframes stopFlash {
+      0% { transform: scale(0.96); }
+      35% { transform: scale(1.015); }
+      100% { transform: scale(1); }
+    }
+    .animate-call-pop {
+      animation: callPop 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-pulse-ring {
+      animation: pulseRing 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .tone-1 { --tone-color: var(--chart-1); }
+    .tone-2 { --tone-color: var(--chart-2); }
+    .tone-3 { --tone-color: var(--chart-3); }
+    .tone-4 { --tone-color: var(--chart-4); }
+    .tone-5 { --tone-color: var(--chart-5); }
+    .tone-6 { --tone-color: var(--chart-6); }
+    .tone-accent-bg {
+      background-color: color-mix(in srgb, var(--tone-color) 14%, transparent);
+    }
+    .tone-accent-border {
+      border-color: color-mix(in srgb, var(--tone-color) 55%, var(--border));
+    }
+    .tone-solid-bg {
+      background-color: var(--tone-color);
+    }
+    .tone-text {
+      color: var(--tone-color);
+    }
+    .timer-accent-bg {
+      background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+    .timer-accent-border {
+      border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+    }
+    .rest-accent-bg {
+      background-color: color-mix(in srgb, var(--warning) 12%, transparent);
+    }
+    .rest-accent-border {
+      border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+    }
+    .stop-accent-bg {
+      background-color: color-mix(in srgb, var(--error) 20%, transparent);
+      animation: stopFlash 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stop-accent-border {
+      border-color: var(--error);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div id="app" class="max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="header-badge" class="px-2.5 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm tabular-nums shrink-0">
+          1-4
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 data-i18n="appTitle" class="text-base sm:text-lg font-semibold leading-tight truncate">反应训练器</h1>
+            <span class="px-1.5 py-0.5 rounded-md text-xs font-mono bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">v3.9</span>
+          </div>
+          <p data-i18n="appSubtitle" class="text-xs text-[var(--muted-foreground)] truncate">随机数字语音播报与多组间歇计时</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Bilingual UI Switch -->
+        <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-xs" role="group" aria-label="Interface language">
+          <button id="btn-ui-zh" type="button" class="px-2.5 py-1.5 font-semibold cursor-pointer transition">中文</button>
+          <button id="btn-ui-en" type="button" class="px-2.5 py-1.5 font-medium cursor-pointer transition">EN</button>
+        </div>
+        <button
+          id="btn-test-voice"
+          type="button"
+          data-i18n="testVoice"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+        >
+          测试语音
+        </button>
+        <button
+          id="btn-focus-mode"
+          type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          aria-pressed="false"
+        >
+          专注大屏
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Stage Card -->
+    <section
+      id="stage-card"
+      class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 transition-colors duration-200"
+    >
+      <!-- Status Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] shrink-0"></span>
+          <span id="status-label" class="font-semibold text-[var(--muted-foreground)] truncate">就绪</span>
+        </div>
+        <div class="flex items-center gap-3 font-mono tabular-nums text-[var(--muted-foreground)]">
+          <span id="stat-set" class="font-semibold text-[var(--foreground)]">第 1 / 4 组</span>
+          <span id="stat-rounds">播报: 0</span>
+          <span id="stat-clock" class="text-sm font-bold text-[var(--foreground)]">00:45</span>
+        </div>
+      </div>
+
+      <!-- Central Stage Display -->
+      <div
+        id="stage-display"
+        class="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] py-7 sm:py-10 px-4 text-center transition-all duration-200 min-h-[250px] sm:min-h-[300px]"
+      >
+        <div id="pulse-ring" class="pointer-events-none absolute inset-3 rounded-2xl border-2 border-transparent opacity-0"></div>
+
+        <!-- Idle View -->
+        <div id="view-idle" class="space-y-3 max-w-lg">
+          <div id="idle-badges" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+          <p id="idle-headline" class="text-sm sm:text-base font-medium text-[var(--foreground)]"></p>
+          <p id="idle-summary" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <!-- Optional Pre-start Countdown View -->
+        <div id="view-countdown" class="hidden space-y-2">
+          <p data-i18n="getReadyTag" class="text-xs font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">准备开始</p>
+          <div id="countdown-number" class="text-8xl sm:text-9xl font-black font-mono tabular-nums leading-none text-[var(--primary)]">
+            3
+          </div>
+          <p id="countdown-sub" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <!-- Active Work View -->
+        <div id="view-work" class="hidden flex flex-col items-center space-y-4 w-full">
+          <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            <span id="work-phase-tag">当前数字</span>
+            <span id="work-set-pill" class="hidden px-2.5 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] tabular-nums">第 1 / 4 组</span>
+          </div>
+
+          <!-- Random Number Display (active when Callouts ON) -->
+          <div
+            id="active-number"
+            class="text-8xl sm:text-9xl font-black tabular-nums leading-none select-none"
+          >
+            —
+          </div>
+
+          <!-- Timer-Only Giant Display (active when Callouts Muted) -->
+          <div
+            id="timer-only-display"
+            class="hidden text-8xl sm:text-9xl font-black font-mono tabular-nums leading-none select-none text-[var(--primary)]"
+          >
+            00:45
+          </div>
+
+          <!-- Giant Centered Set Countdown Panel (Timed Sets Mode) -->
+          <div id="set-timer-wrap" class="hidden w-full max-w-md space-y-2.5 pt-1">
+            <div id="set-timer-header" class="rounded-2xl bg-[var(--background)] border border-[var(--border)] px-5 py-3.5 flex flex-col items-center justify-center gap-1">
+              <span data-i18n="setTimeLeft" class="text-xs font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">本组剩余时间</span>
+              <span id="set-time-big" class="text-5xl sm:text-6xl font-black font-mono tabular-nums tracking-tight leading-none text-[var(--foreground)]">00:45</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div id="set-progress-bar" class="h-full rounded-full bg-[var(--primary)] transition-none" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- Per-call Progress & Pace Hint -->
+          <div class="w-full max-w-md space-y-1.5">
+            <div id="fixed-call-wrap" class="hidden">
+              <div class="w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+                <div id="fixed-call-bar" class="h-full rounded-full transition-none" style="width: 100%"></div>
+              </div>
+            </div>
+            <p id="next-hint" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+        </div>
+
+        <!-- Set End STOP Flash View -->
+        <div id="view-stop" class="hidden flex flex-col items-center space-y-2.5 w-full max-w-md">
+          <span data-i18n="setFinishedTag" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-[var(--error)] text-[var(--primary-foreground)]">
+            本组结束
+          </span>
+          <div id="stop-headline" class="text-7xl sm:text-8xl font-black tracking-tight leading-none text-[var(--error)]">
+            停！
+          </div>
+          <p id="stop-sub" class="text-sm sm:text-base font-semibold text-[var(--foreground)]"></p>
+        </div>
+
+        <!-- Rest Between Sets View (Giant Countdown) -->
+        <div id="view-rest" class="hidden flex flex-col items-center space-y-4 w-full max-w-md">
+          <span data-i18n="restTag" class="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-[var(--warning)] text-[var(--primary-foreground)]">
+            休息中
+          </span>
+          <div id="rest-countdown" class="text-8xl sm:text-9xl font-black font-mono tabular-nums leading-none text-[var(--warning)]">
+            15
+          </div>
+          <div class="w-full h-3 rounded-full bg-[var(--secondary)] overflow-hidden">
+            <div id="rest-progress-bar" class="h-full rounded-full bg-[var(--warning)] transition-none" style="width: 100%"></div>
+          </div>
+          <p id="rest-next-label" class="text-base sm:text-lg font-bold text-[var(--foreground)]"></p>
+        </div>
+
+        <!-- Complete View -->
+        <div id="view-complete" class="hidden space-y-2 max-w-md">
+          <div data-i18n="completeTitle" class="text-4xl font-black text-[var(--success)]">训练完成！</div>
+          <p id="complete-summary" class="text-sm text-[var(--foreground)] font-medium"></p>
+          <p data-i18n="completeSub" class="text-xs text-[var(--muted-foreground)]">点击“再来一轮”可重新开始。</p>
+        </div>
+      </div>
+
+      <!-- Primary Stage Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-start"
+            type="button"
+            class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer"
+          >
+            开始训练
+          </button>
+          <button
+            id="btn-pause"
+            type="button"
+            class="hidden px-4 py-2.5 rounded-xl text-sm font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          >
+            暂停
+          </button>
+          <button
+            id="btn-call-now"
+            type="button"
+            data-i18n="callNow"
+            class="hidden px-4 py-2.5 rounded-xl text-sm font-medium bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          >
+            立刻播报
+          </button>
+          <button
+            id="btn-skip-rest"
+            type="button"
+            data-i18n="skipRest"
+            class="hidden px-4 py-2.5 rounded-xl text-sm font-medium bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          >
+            跳过休息
+          </button>
+          <button
+            id="btn-stop"
+            type="button"
+            data-i18n="stop"
+            class="hidden px-4 py-2.5 rounded-xl text-sm font-medium bg-[var(--card)] text-[var(--error)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer"
+          >
+            停止
+          </button>
+        </div>
+
+        <!-- Quick Mute Callouts (Timer-Only) Toggle -->
+        <label class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-medium text-[var(--foreground)] cursor-pointer select-none">
+          <input id="toggle-mute-callouts" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+          <span data-i18n="muteCallouts">静音数字播报（纯计时器）</span>
+        </label>
+      </div>
+
+      <!-- Recent Call History & Frequency -->
+      <div id="history-bar" class="hidden mt-4 pt-3 border-t border-[var(--card-border)] space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span data-i18n="recentCalls" class="text-xs font-medium text-[var(--muted-foreground)]">最近播报记录</span>
+          <div id="dist-counts" class="flex flex-wrap items-center gap-2.5 text-xs font-mono tabular-nums"></div>
+        </div>
+        <div id="history-chips" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- Setup Panels (Hidden in Focus View) -->
+    <div id="setup-panels" class="space-y-4">
+      <!-- Core Daily Settings -->
+      <section id="callouts-settings-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 transition-opacity">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 data-i18n="numbersPaceTitle" class="text-sm sm:text-base font-semibold">数字范围与播报间隔</h2>
+              <span id="callouts-muted-pill" data-i18n="mutedPill" class="hidden px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--muted-foreground)]">纯计时模式已静音</span>
+            </div>
+            <p data-i18n="numbersPaceSub" class="text-xs text-[var(--muted-foreground)]">训练中也可随时调整，下一次播报立即生效</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Number Pool Card -->
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span data-i18n="numberRangeLabel" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">数字范围 (1 到 N)</span>
+              <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <button id="btn-count-dec" type="button" class="px-2.5 py-1 text-xs font-bold hover:bg-[var(--secondary)] cursor-pointer" aria-label="Decrease count">-</button>
+                <input
+                  id="input-number-count"
+                  type="number"
+                  min="2"
+                  max="20"
+                  value="4"
+                  aria-label="Number count"
+                  class="w-12 py-1 text-center text-xs font-mono font-semibold bg-transparent text-[var(--foreground)] focus:outline-none"
+                />
+                <button id="btn-count-inc" type="button" class="px-2.5 py-1 text-xs font-bold hover:bg-[var(--secondary)] cursor-pointer" aria-label="Increase count">+</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5" id="count-quick-chips"></div>
+          </div>
+
+          <!-- Call Interval Card -->
+          <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span data-i18n="callIntervalLabel" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">播报间隔</span>
+              <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
+                <button id="mode-random" type="button" data-i18n="modeRandom" class="px-2.5 py-1 font-medium cursor-pointer transition">随机区间</button>
+                <button id="mode-fixed" type="button" data-i18n="modeFixed" class="px-2.5 py-1 font-medium cursor-pointer transition">固定秒数</button>
+              </div>
+            </div>
+
+            <!-- Random Range Controls -->
+            <div id="interval-random-controls" class="space-y-2.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-min="1" data-max="2" data-i18n="presetFast" class="interval-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">1-2s 快速</button>
+                <button type="button" data-min="2" data-max="3" data-i18n="presetStd" class="interval-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">2-3s 标准</button>
+                <button type="button" data-min="3" data-max="5" data-i18n="presetRelaxed" class="interval-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">3-5s 舒缓</button>
+              </div>
+              <label class="block space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span data-i18n="minDelay" class="text-[var(--muted-foreground)]">最短间隔</span>
+                  <span id="val-min-delay" class="font-mono tabular-nums font-semibold">1.0s</span>
+                </div>
+                <input id="input-min-delay" type="range" min="0.5" max="15" step="0.5" value="1" class="w-full accent-[var(--primary)]" />
+              </label>
+              <label class="block space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span data-i18n="maxDelay" class="text-[var(--muted-foreground)]">最长间隔</span>
+                  <span id="val-max-delay" class="font-mono tabular-nums font-semibold">2.0s</span>
+                </div>
+                <input id="input-max-delay" type="range" min="0.5" max="15" step="0.5" value="2" class="w-full accent-[var(--primary)]" />
+              </label>
+            </div>
+
+            <!-- Fixed Interval Controls -->
+            <div id="interval-fixed-controls" class="hidden space-y-2.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-fixed="1" class="fixed-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">1.0s</button>
+                <button type="button" data-fixed="1.5" class="fixed-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">1.5s</button>
+                <button type="button" data-fixed="2" class="fixed-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">2.0s</button>
+                <button type="button" data-fixed="3" class="fixed-preset-btn px-2 py-1 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">3.0s</button>
+              </div>
+              <label class="block space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span data-i18n="fixedDelayLabel" class="text-[var(--muted-foreground)]">每次播报间隔</span>
+                  <span id="val-fixed-delay" class="font-mono tabular-nums font-semibold">2.0s</span>
+                </div>
+                <input id="input-fixed-delay" type="range" min="0.5" max="15" step="0.5" value="2" class="w-full accent-[var(--primary)]" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workout Sets & Rest Card -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span data-i18n="sessionSetsTitle" class="text-sm sm:text-base font-semibold text-[var(--foreground)]">训练组数与时长</span>
+          <div class="inline-flex rounded-lg border border-[var(--border)] overflow-hidden text-xs">
+            <button id="session-timed" type="button" data-i18n="sessionTimed" class="px-2.5 py-1 font-medium cursor-pointer transition">定时多组</button>
+            <button id="session-calls" type="button" data-i18n="sessionCalls" class="px-2.5 py-1 font-medium cursor-pointer transition">按次数</button>
+            <button id="session-endless" type="button" data-i18n="sessionEndless" class="px-2.5 py-1 font-medium cursor-pointer transition">无限模式</button>
+          </div>
+        </div>
+
+        <!-- Timed Sets Controls -->
+        <div id="session-timed-controls" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Work Duration -->
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span data-i18n="workDurationLabel" class="text-[var(--muted-foreground)]">每组训练时长（秒）</span>
+              <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <button id="btn-work-dec" type="button" class="px-2 py-0.5 font-bold hover:bg-[var(--secondary)] cursor-pointer">-5</button>
+                <input id="input-work-sec" type="number" min="1" max="600" step="1" value="45" aria-label="Work seconds per set" class="w-12 py-0.5 text-center font-mono font-semibold bg-transparent text-[var(--foreground)] focus:outline-none" />
+                <button id="btn-work-inc" type="button" class="px-2 py-0.5 font-bold hover:bg-[var(--secondary)] cursor-pointer">+5</button>
+              </div>
+            </div>
+            <div id="work-quick-chips" class="flex flex-wrap items-center gap-1"></div>
+          </div>
+
+          <!-- Set Count -->
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span data-i18n="numSetsLabel" class="text-[var(--muted-foreground)]">总组数</span>
+              <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <button id="btn-sets-dec" type="button" class="px-2.5 py-0.5 font-bold hover:bg-[var(--secondary)] cursor-pointer">-</button>
+                <input id="input-sets" type="number" min="1" max="20" value="4" aria-label="Number of sets" class="w-11 py-0.5 text-center font-mono font-semibold bg-transparent text-[var(--foreground)] focus:outline-none" />
+                <button id="btn-sets-inc" type="button" class="px-2.5 py-0.5 font-bold hover:bg-[var(--secondary)] cursor-pointer">+</button>
+              </div>
+            </div>
+            <div id="sets-quick-chips" class="flex flex-wrap items-center gap-1"></div>
+          </div>
+
+          <!-- Rest Duration -->
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span data-i18n="restDurationLabel" class="text-[var(--muted-foreground)]">组间休息（秒）</span>
+              <div class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <button id="btn-rest-dec" type="button" class="px-2 py-0.5 font-bold hover:bg-[var(--secondary)] cursor-pointer">-5</button>
+                <input id="input-rest-sec" type="number" min="0" max="180" step="1" value="15" aria-label="Rest seconds between sets" class="w-12 py-0.5 text-center font-mono font-semibold bg-transparent text-[var(--foreground)] focus:outline-none" />
+                <button id="btn-rest-inc" type="button" class="px-2 py-0.5 font-bold hover:bg-[var(--secondary)] cursor-pointer">+5</button>
+              </div>
+            </div>
+            <div id="rest-quick-chips" class="flex flex-wrap items-center gap-1"></div>
+          </div>
+        </div>
+
+        <!-- Fixed Call Count Controls -->
+        <div id="session-calls-controls" class="hidden p-3.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span data-i18n="totalCallsLabel" class="text-[var(--muted-foreground)]">目标播报次数</span>
+            <input id="input-target-calls" type="number" min="1" max="500" value="20" aria-label="Total calls target" class="w-20 px-2 py-1 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] font-mono text-center" />
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-calls="10" class="calls-preset-btn px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">10</button>
+            <button type="button" data-calls="20" class="calls-preset-btn px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">20</button>
+            <button type="button" data-calls="30" class="calls-preset-btn px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">30</button>
+            <button type="button" data-calls="50" class="calls-preset-btn px-2 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">50</button>
+          </div>
+          <p id="calls-muted-note" data-i18n="callsMutedNote" class="hidden text-xs text-[var(--warning)]">
+            提示：“按次数”模式需要开启数字播报；静音状态下点击开始会自动切换为定时多组。
+          </p>
+        </div>
+
+        <!-- Endless Info -->
+        <div id="session-endless-controls" data-i18n="endlessInfo" class="hidden p-3.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
+          持续运行直到手动点击停止（静音模式下为正计时秒表）。
+        </div>
+      </section>
+
+      <!-- Collapsible Advanced Settings (Voice, Audio, Rarely-Used Options) -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden">
+        <button
+          id="btn-toggle-advanced"
+          type="button"
+          aria-expanded="false"
+          aria-controls="advanced-settings-panel"
+          class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--background)] transition cursor-pointer"
+        >
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span data-i18n="advancedTitle" class="text-sm font-semibold text-[var(--foreground)]">高级设置</span>
+              <span id="advanced-summary" class="text-xs text-[var(--muted-foreground)] font-mono truncate">中文 · 柔和提示音 · 1.05x</span>
+            </div>
+            <p data-i18n="advancedSub" class="text-xs text-[var(--muted-foreground)] mt-0.5">内置语音、音色音效、语速、避免重复与开场倒计时</p>
+          </div>
+          <span id="advanced-chevron" class="text-xs font-mono text-[var(--muted-foreground)] transition-transform shrink-0">▾</span>
+        </button>
+
+        <div id="advanced-settings-panel" class="hidden px-4 sm:px-5 pb-5 pt-2 border-t border-[var(--card-border)] space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Built-in Voice & Audio Card -->
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-3">
+              <span data-i18n="voiceAudioTitle" class="block text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">内置语音与音效</span>
+
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <label class="space-y-1">
+                  <span data-i18n="voiceLangLabel" class="text-[var(--muted-foreground)] block">播报语音</span>
+                  <select
+                    id="select-lang"
+                    class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] text-xs cursor-pointer"
+                  >
+                    <option value="zh-CN">中文 (zh-CN)</option>
+                    <option value="en-US">English (en-US)</option>
+                  </select>
+                </label>
+                <label class="space-y-1">
+                  <span data-i18n="calloutSoundLabel" class="text-[var(--muted-foreground)] block">数字播报音效</span>
+                  <select
+                    id="select-audio-mode"
+                    class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] text-xs cursor-pointer"
+                  >
+                    <option value="voice_chime" data-i18n="optVoiceChime">语音 + 提示音</option>
+                    <option value="voice_only" data-i18n="optVoiceOnly">仅语音</option>
+                    <option value="chime_only" data-i18n="optChimeOnly">仅提示音</option>
+                  </select>
+                </label>
+              </div>
+
+              <label class="block space-y-1 text-xs">
+                <span data-i18n="deviceVoiceLabel" class="text-[var(--muted-foreground)] block">系统音色</span>
+                <select
+                  id="select-voice"
+                  class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] text-xs cursor-pointer"
+                >
+                  <option value="">Auto</option>
+                </select>
+              </label>
+
+              <label class="block space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span data-i18n="voiceSpeedLabel" class="text-[var(--muted-foreground)]">播报语速</span>
+                  <span id="val-rate" class="font-mono tabular-nums font-semibold">1.05x</span>
+                </div>
+                <input id="input-rate" type="range" min="0.75" max="1.5" step="0.05" value="1.05" class="w-full accent-[var(--primary)]" />
+              </label>
+
+              <p id="voice-fallback-warn" class="hidden text-xs text-[var(--warning)]"></p>
+              <p id="voice-diag" class="text-xs font-mono text-[var(--muted-foreground)] break-words"></p>
+              <p id="speech-warning" data-i18n="speechWarn" class="hidden text-xs text-[var(--warning)]">
+                当前环境不支持浏览器语音合成，仍可使用提示音与大屏视觉显示。
+              </p>
+            </div>
+
+            <!-- Transition Cues & Extra Drill Preferences Card -->
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--card-border)] space-y-3 text-xs">
+              <span data-i18n="extraOptionsTitle" class="block text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">提示音与训练偏好</span>
+
+              <div class="space-y-2.5">
+                <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                  <span data-i18n="transitionToneLabel" class="text-[var(--foreground)]">切换音效（停 / 准备 / 开始）</span>
+                  <input id="toggle-transition-cues" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+                </label>
+                <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                  <span data-i18n="voiceAnnounceLabel" class="text-[var(--foreground)]">状态语音播报（休息 / 准备 / 开始 / 完成）</span>
+                  <input id="toggle-voice-cues" type="checkbox" checked class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+                </label>
+                <label class="block space-y-1">
+                  <div class="flex items-center justify-between text-xs">
+                    <span data-i18n="cueVolLabel" class="text-[var(--muted-foreground)]">提示音量</span>
+                    <span id="val-cue-vol" class="font-mono tabular-nums font-semibold">100%</span>
+                  </div>
+                  <input id="input-cue-vol" type="range" min="0.1" max="1.0" step="0.05" value="1.0" class="w-full accent-[var(--primary)]" />
+                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <select
+                    id="select-cue-style"
+                    aria-label="Transition sound style"
+                    class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] text-xs cursor-pointer"
+                  >
+                    <option value="soft" data-i18n="styleSoft">柔和提示音（推荐）</option>
+                    <option value="bell" data-i18n="styleBell">温和铃声</option>
+                    <option value="whistle" data-i18n="styleWhistle">轻柔哨声</option>
+                  </select>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="btn-test-stop-cue" type="button" data-i18n="testStop" class="px-2 py-1 rounded-md bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">测停止</button>
+                    <button id="btn-test-warn-cue" type="button" data-i18n="testReady" class="px-2 py-1 rounded-md bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">测准备</button>
+                    <button id="btn-test-go-cue" type="button" data-i18n="testGo" class="px-2 py-1 rounded-md bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">测开始</button>
+                    <button id="btn-test-done-cue" type="button" data-i18n="testDone" class="px-2 py-1 rounded-md bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">测完成</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                  <span data-i18n="noRepeatLabel" class="text-[var(--foreground)]">避免连续重复同一数字</span>
+                  <input id="toggle-no-repeat" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+                </label>
+                <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                  <span data-i18n="preCountdownLabel" class="text-[var(--foreground)]">开场前 3-2-1 倒计时（可选）</span>
+                  <input id="toggle-countdown" type="checkbox" class="accent-[var(--primary)] w-4 h-4 cursor-pointer" />
+                </label>
+                <div class="pt-1 flex justify-end">
+                  <button
+                    id="btn-reset-defaults"
+                    type="button"
+                    data-i18n="resetDefaults"
+                    class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline cursor-pointer"
+                  >
+                    恢复默认
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // If opened standalone outside the host preview (no injected CSS theme tokens), apply clean light/dark palette
+      (function applyStandaloneThemeFallback() {
+        try {
+          if (typeof window === 'undefined' || typeof document === 'undefined' || !window.getComputedStyle) return;
+          const root = document.documentElement;
+          const hasHostTheme = Boolean(window.getComputedStyle(root).getPropertyValue('--primary').trim());
+          if (hasHostTheme) return;
+          const applyPalette = (isDark) => {
+            const tokens = isDark ? {
+              '--background': '#0f172a',
+              '--foreground': '#f8fafc',
+              '--card': '#1e293b',
+              '--card-border': '#334155',
+              '--border': '#334155',
+              '--primary': '#3b82f6',
+              '--primary-foreground': '#ffffff',
+              '--secondary': '#334155',
+              '--secondary-foreground': '#e2e8f0',
+              '--muted-foreground': '#94a3b8',
+              '--success': '#22c55e',
+              '--warning': '#f59e0b',
+              '--error': '#ef4444',
+              '--chart-1': '#3b82f6',
+              '--chart-2': '#10b981',
+              '--chart-3': '#f59e0b',
+              '--chart-4': '#8b5cf6',
+              '--chart-5': '#ec4899',
+              '--chart-6': '#06b6d4'
+            } : {
+              '--background': '#f8fafc',
+              '--foreground': '#0f172a',
+              '--card': '#ffffff',
+              '--card-border': '#e2e8f0',
+              '--border': '#cbd5e1',
+              '--primary': '#2563eb',
+              '--primary-foreground': '#ffffff',
+              '--secondary': '#f1f5f9',
+              '--secondary-foreground': '#1e293b',
+              '--muted-foreground': '#64748b',
+              '--success': '#16a34a',
+              '--warning': '#d97706',
+              '--error': '#dc2626',
+              '--chart-1': '#2563eb',
+              '--chart-2': '#059669',
+              '--chart-3': '#d97706',
+              '--chart-4': '#7c3aed',
+              '--chart-5': '#db2777',
+              '--chart-6': '#0891b2'
+            };
+            Object.entries(tokens).forEach(([k, v]) => root.style.setProperty(k, v));
+          };
+          const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          applyPalette(Boolean(mq && mq.matches));
+          if (mq && typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', (e) => applyPalette(e.matches));
+          }
+        } catch { /* ignore */ }
+      })();
+
+      const STORAGE_KEY = 'reaction_trainer_v7';
+      const MIN_COUNT = 2;
+      const MAX_COUNT = 20;
+      const QUICK_COUNTS = [2, 3, 4, 6, 8, 10];
+      const WORK_PRESETS = [15, 30, 40, 45, 60, 90];
+      const SET_PRESETS = [1, 2, 3, 4, 5];
+      const REST_PRESETS = [0, 5, 10, 15, 20, 30];
+
+      const I18N = {
+        zh: {
+          docTitle: '反应训练器',
+          appTitle: '反应训练器',
+          appSubtitle: '随机数字语音播报与多组间歇计时',
+          testVoice: '测试语音',
+          focusOn: '专注大屏',
+          focusOff: '显示设置',
+          timerBadge: '计时器',
+          ready: '就绪',
+          starting: '准备中...',
+          activeTimer: '计时进行中',
+          activeTraining: '训练进行中',
+          paused: '已暂停',
+          restPaused: '休息已暂停',
+          complete: '已完成',
+          setLabel: (c, t) => `第 ${c} / ${t} 组`,
+          callsLabel: (n, target) => target ? `播报: ${n} / ${target}` : `播报: ${n}`,
+          idleMutedBanner: '纯计时器模式 · 数字播报已静音',
+          idleHeadlineNormal: '下方可随时调整数字范围、节奏与组数，点击开始即可训练。',
+          idleHeadlineMuted: '设置单组时长、组数与休息时间后，点击开始即可计时。',
+          getReadyTag: '准备开始',
+          workPhaseCall: '当前数字',
+          workPhaseTimer: '本组计时',
+          setTimeLeft: '本组剩余时间',
+          setFinishedTag: '本组结束',
+          stopBig: '停！',
+          stopToRest: (c, r) => `第 ${c} 组完成 — 即将休息 ${r} 秒`,
+          stopToNext: (c) => `第 ${c} 组完成 — 即将开始下一组`,
+          restTag: '休息中',
+          restStatus: (next, t) => `休息中 · 下一组：第 ${next} / ${t} 组`,
+          restNext: (next, t) => `下一组：第 ${next} / ${t} 组`,
+          restGetReady: (next, t, s) => `准备！第 ${next} / ${t} 组还有 ${s} 秒开始...`,
+          completeTitle: '训练完成！',
+          completeSub: '点击“再来一轮”可重新开始。',
+          completeSummaryTimed: (sets, calls, dur) => calls > 0
+            ? `已完成 ${sets} 组训练（共播报 ${calls} 次 · 有效训练 ${dur}）。`
+            : `已完成 ${sets} 组训练（有效训练 ${dur}）。`,
+          completeSummaryOther: (calls, dur) => `已完成 ${calls} 次随机播报（用时 ${dur}）。`,
+          startDrill: '开始训练',
+          startAgain: '再来一轮',
+          pause: '暂停',
+          resume: '继续',
+          callNow: '立刻播报',
+          skipRest: '跳过休息',
+          stop: '停止',
+          muteCallouts: '静音数字播报（纯计时器）',
+          recentCalls: '最近播报记录',
+          numbersPaceTitle: '数字范围与播报间隔',
+          mutedPill: '纯计时模式已静音',
+          numbersPaceSub: '训练中也可随时调整，下一次播报立即生效',
+          resetDefaults: '恢复默认',
+          numberRangeLabel: '数字范围 (1 到 N)',
+          noRepeatLabel: '避免连续重复同一数字',
+          preCountdownLabel: '开场前 3-2-1 倒计时（可选）',
+          callIntervalLabel: '播报间隔',
+          modeRandom: '随机区间',
+          modeFixed: '固定秒数',
+          presetFast: '1-2s 快速',
+          presetStd: '2-3s 标准',
+          presetRelaxed: '3-5s 舒缓',
+          minDelay: '最短间隔',
+          maxDelay: '最长间隔',
+          fixedDelayLabel: '每次播报间隔',
+          sessionSetsTitle: '训练组数与时长',
+          sessionTimed: '定时多组',
+          sessionCalls: '按次数',
+          sessionEndless: '无限模式',
+          workDurationLabel: '每组训练时长（秒）',
+          numSetsLabel: '总组数',
+          restDurationLabel: '组间休息（秒）',
+          totalCallsLabel: '目标播报次数',
+          callsMutedNote: '提示：“按次数”模式需要开启数字播报；静音状态下点击开始会自动切换为定时多组。',
+          endlessInfo: '持续运行直到手动点击停止（静音模式下为正计时秒表）。',
+          voiceAudioTitle: '内置语音与音效',
+          voiceLangLabel: '播报语音',
+          calloutSoundLabel: '数字播报音效',
+          optVoiceChime: '语音 + 提示音',
+          optVoiceOnly: '仅语音',
+          optChimeOnly: '仅提示音',
+          deviceVoiceLabel: '系统音色',
+          voiceAuto: '自动（优先最自然音色）',
+          voiceSpeedLabel: '播报语速',
+          transitionToneLabel: '切换音效（停 / 准备 / 开始）',
+          voiceAnnounceLabel: '状态语音播报（休息 / 准备 / 开始 / 完成）',
+          cueVolLabel: '提示音量',
+          styleSoft: '柔和提示音（推荐）',
+          styleBell: '温和铃声',
+          styleWhistle: '轻柔哨声',
+          testStop: '测停止',
+          testReady: '测准备',
+          testGo: '测开始',
+          testDone: '测完成',
+          speechWarn: '当前环境不支持浏览器语音合成，仍可使用提示音与大屏视觉显示。',
+          hintRandom: (min, max) => `随机间隔（${min}s - ${max}s）— 保持专注！`,
+          hintFixed: (sec) => `固定每 ${sec}s 播报一次`,
+          hintFinalCall: '最后一次播报！',
+          hintPaused: '已暂停',
+          hintTimerNextRest: (r) => `本组结束后休息 ${r} 秒`,
+          hintTimerNextSet: (n) => `本组结束后直接进入第 ${n} 组`,
+          hintTimerFinal: '最后一组，坚持到底！',
+          hintTimerEndless: '纯计时模式运行中',
+          countdownSubTimed: (sets, work) => `第 1 / ${sets} 组（${work} 秒）即将开始...`,
+          countdownSubTimer: '计时即将开始...',
+          countdownSubCalls: '即将开始第一次播报...',
+          summaryRandom: (min, max) => `随机 ${min}s-${max}s`,
+          summaryFixed: (sec) => `固定 ${sec}s`,
+          summaryTimed: (sets, work, rest) => sets > 1 ? `${sets} 组 × ${work}s / 休 ${rest}s` : `1 组 × ${work}s`,
+          summaryCalls: (n) => `共 ${n} 次`,
+          summaryEndless: '无限模式',
+          summaryVoiceZh: '中文语音',
+          summaryVoiceEn: '英文语音',
+          summaryChimeOnly: '仅提示音',
+          summaryCuesOn: '切换提醒已开启',
+          summarySilent: '静音',
+          summaryMuted: (sess, cue) => `纯计时 · ${sess} · ${cue}`,
+          summaryNormal: (n, pace, sess, voice) => `数字 1-${n} · ${pace} · ${sess} · ${voice}`,
+          setEndStatus: (c, t) => `第 ${c} / ${t} 组结束 — 停！`,
+          workStatusTimed: (c, t, muted) => `第 ${c} / ${t} 组 · ${muted ? '计时中' : '训练中'}`,
+          advancedTitle: '高级设置',
+          advancedSub: '内置语音、音色音效、语速、避免重复与开场倒计时',
+          extraOptionsTitle: '提示音与训练偏好',
+          hintLeadIn: '准备就绪，即将播报第一个数字...',
+          readyStandby: '准备',
+          styleShortSoft: '柔和音',
+          styleShortBell: '铃声',
+          styleShortWhistle: '轻哨'
+        },
+        en: {
+          docTitle: 'Reaction Trainer',
+          appTitle: 'Reaction Trainer',
+          appSubtitle: 'Random number voice caller & interval workout timer',
+          testVoice: 'Test Voice',
+          focusOn: 'Focus View',
+          focusOff: 'Show Settings',
+          timerBadge: 'TIMER',
+          ready: 'Ready',
+          starting: 'Starting...',
+          activeTimer: 'Timer Running',
+          activeTraining: 'Training Live',
+          paused: 'Paused',
+          restPaused: 'Rest Paused',
+          complete: 'Complete',
+          setLabel: (c, t) => `Set ${c} / ${t}`,
+          callsLabel: (n, target) => target ? `Calls: ${n} / ${target}` : `Calls: ${n}`,
+          idleMutedBanner: 'Timer-Only Mode · Number Callouts Muted',
+          idleHeadlineNormal: 'Adjust numbers, pace, and sets below, then press Start.',
+          idleHeadlineMuted: 'Set work duration, sets, and rest below, then press Start.',
+          getReadyTag: 'Get Ready',
+          workPhaseCall: 'CALL',
+          workPhaseTimer: 'WORK TIMER',
+          setTimeLeft: 'Set Time Remaining',
+          setFinishedTag: 'Set Finished',
+          stopBig: 'STOP!',
+          stopToRest: (c, r) => `Set ${c} done — ${r}s rest starting...`,
+          stopToNext: (c) => `Set ${c} done — Next set starting...`,
+          restTag: 'Rest',
+          restStatus: (next, t) => `Resting before Set ${next} / ${t}`,
+          restNext: (next, t) => `Up next: Set ${next} / ${t}`,
+          restGetReady: (next, t, s) => `Get ready! Set ${next} / ${t} starting in ${s}...`,
+          completeTitle: 'Workout Complete!',
+          completeSub: 'Press Start Again to run another session.',
+          completeSummaryTimed: (sets, calls, dur) => calls > 0
+            ? `Completed ${sets} set${sets > 1 ? 's' : ''} (${calls} calls · ${dur} active work).`
+            : `Completed ${sets} set${sets > 1 ? 's' : ''} (${dur} active work).`,
+          completeSummaryOther: (calls, dur) => `Completed ${calls} random calls in ${dur}.`,
+          startDrill: 'Start Drill',
+          startAgain: 'Start Again',
+          pause: 'Pause',
+          resume: 'Resume',
+          callNow: 'Call Now',
+          skipRest: 'Skip Rest',
+          stop: 'Stop',
+          muteCallouts: 'Mute Callouts (Timer-Only)',
+          recentCalls: 'Recent Calls',
+          numbersPaceTitle: 'Numbers & Call Pace',
+          mutedPill: 'Muted in Timer-Only',
+          numbersPaceSub: 'Adjustable anytime — pace changes apply to the next call',
+          resetDefaults: 'Reset defaults',
+          numberRangeLabel: 'Number Range (1 to N)',
+          noRepeatLabel: 'Avoid repeating same number twice',
+          preCountdownLabel: '3-2-1 countdown before start (optional)',
+          callIntervalLabel: 'Call Interval',
+          modeRandom: 'Random Range',
+          modeFixed: 'Fixed',
+          presetFast: '1-2s Fast',
+          presetStd: '2-3s Standard',
+          presetRelaxed: '3-5s Relaxed',
+          minDelay: 'Min Delay',
+          maxDelay: 'Max Delay',
+          fixedDelayLabel: 'Seconds Between Calls',
+          sessionSetsTitle: 'Session & Sets',
+          sessionTimed: 'Timed Sets',
+          sessionCalls: 'Call Count',
+          sessionEndless: 'Endless',
+          workDurationLabel: 'Work Duration / Set (sec)',
+          numSetsLabel: 'Number of Sets',
+          restDurationLabel: 'Rest Between Sets (sec)',
+          totalCallsLabel: 'Total Calls Target',
+          callsMutedNote: 'Tip: Call Count requires active callouts; starting while muted switches to Timed Sets.',
+          endlessInfo: 'Runs continuously until you press Stop (stopwatch in Timer-Only mode).',
+          voiceAudioTitle: 'Built-in Voice & Audio',
+          voiceLangLabel: 'Voice Language',
+          calloutSoundLabel: 'Callout Sound',
+          optVoiceChime: 'Voice + Chime',
+          optVoiceOnly: 'Voice Only',
+          optChimeOnly: 'Chime Only',
+          deviceVoiceLabel: 'Device Voice',
+          voiceAuto: 'Auto (best available voice)',
+          voiceSpeedLabel: 'Voice Speed',
+          transitionToneLabel: 'Transition tones (Stop / Ready / Go)',
+          voiceAnnounceLabel: 'Voice announcements (Rest / Ready / Go / Done)',
+          cueVolLabel: 'Cue Volume',
+          styleSoft: 'Soft Chime (Default)',
+          styleBell: 'Warm Bell',
+          styleWhistle: 'Gentle Whistle',
+          testStop: 'Test Stop',
+          testReady: 'Test Ready',
+          testGo: 'Test Go',
+          testDone: 'Test Done',
+          speechWarn: 'Browser speech synthesis is unavailable here; tones and visual display still work.',
+          hintRandom: (min, max) => `Random wait (${min}s - ${max}s) — stay ready!`,
+          hintFixed: (sec) => `Next call every ${sec}s`,
+          hintFinalCall: 'Final call!',
+          hintPaused: 'Paused',
+          hintTimerNextRest: (r) => `Next: ${r}s rest`,
+          hintTimerNextSet: (n) => `Next: Set ${n}`,
+          hintTimerFinal: 'Final set — finish strong!',
+          hintTimerEndless: 'Timer-Only running (callouts muted)',
+          countdownSubTimed: (sets, work) => `Set 1 / ${sets} (${work}s) starting...`,
+          countdownSubTimer: 'Timer starting...',
+          countdownSubCalls: 'First call coming up...',
+          summaryRandom: (min, max) => `Random ${min}s-${max}s`,
+          summaryFixed: (sec) => `Fixed ${sec}s`,
+          summaryTimed: (sets, work, rest) => sets > 1 ? `${sets} sets × ${work}s / ${rest}s rest` : `1 set × ${work}s`,
+          summaryCalls: (n) => `${n} calls`,
+          summaryEndless: 'Endless',
+          summaryVoiceZh: 'Mandarin voice',
+          summaryVoiceEn: 'English voice',
+          summaryChimeOnly: 'Chime only',
+          summaryCuesOn: 'Transition cues ON',
+          summarySilent: 'Silent',
+          summaryMuted: (sess, cue) => `Timer-only · ${sess} · ${cue}`,
+          summaryNormal: (n, pace, sess, voice) => `Numbers 1-${n} · ${pace} · ${sess} · ${voice}`,
+          setEndStatus: (c, t) => `Set ${c} / ${t} Finished — STOP!`,
+          workStatusTimed: (c, t, muted) => `Set ${c} / ${t} · ${muted ? 'Work Timer' : 'Active'}`,
+          advancedTitle: 'Advanced Settings',
+          advancedSub: 'Built-in voice, audio style, speed, no-repeat & optional 3-2-1 countdown',
+          extraOptionsTitle: 'Audio Cues & Extra Preferences',
+          hintLeadIn: 'Get set — first number coming up...',
+          readyStandby: 'READY',
+          styleShortSoft: 'Soft Chime',
+          styleShortBell: 'Bell',
+          styleShortWhistle: 'Whistle'
+        }
+      };
+
+      const VOICE_PHRASES = {
+        'zh-CN': {
+          goFirst: '准备，开始训练',
+          goNext: (n) => `第${n}组，开始`,
+          stopRest: '本组结束，开始休息',
+          stopNext: '本组结束，下一组',
+          getReady: '休息即将结束，准备',
+          complete: '训练结束，全部完成'
+        },
+        'en-US': {
+          goFirst: 'Get ready, start!',
+          goNext: (n) => `Set ${n}, go!`,
+          stopRest: 'Set finished. Start rest.',
+          stopNext: 'Set finished. Next set.',
+          getReady: 'Rest almost over. Get ready.',
+          complete: 'Workout finished! All done!'
+        }
+      };
+
+      const DEFAULT_CONFIG = {
+        uiLang: 'zh',
+        numberCount: 4,
+        intervalMode: 'random', // random | fixed
+        minDelay: 1.0,
+        maxDelay: 2.0,
+        fixedDelay: 2.0,
+        sessionMode: 'timed', // timed | calls | endless
+        workSec: 45,
+        totalSets: 4,
+        restSec: 15,
+        targetCalls: 20,
+        lang: 'zh-CN',
+        voiceURI: '',
+        audioMode: 'voice_chime', // voice_chime | voice_only | chime_only
+        rate: 1.05,
+        noRepeat: false,
+        countdownEnabled: false,
+        muteCallouts: false,
+        transitionCues: true,
+        voiceCues: true,
+        cueVolume: 1.0,
+        cueStyle: 'soft' // soft | bell | whistle
+      };
+
+      function clampInt(val, min, max, fallback) {
+        const n = parseInt(val, 10);
+        if (Number.isNaN(n)) return fallback;
+        return Math.max(min, Math.min(max, n));
+      }
+
+      function loadConfig() {
+        try {
+          let raw = localStorage.getItem(STORAGE_KEY);
+          let migratedFrom = null;
+          if (!raw) {
+            if (localStorage.getItem('reaction_trainer_v6')) {
+              raw = localStorage.getItem('reaction_trainer_v6');
+              migratedFrom = 'v6';
+            } else if (localStorage.getItem('reaction_trainer_v5')) {
+              raw = localStorage.getItem('reaction_trainer_v5');
+              migratedFrom = 'v5';
+            } else if (localStorage.getItem('reaction_trainer_v4')) {
+              raw = localStorage.getItem('reaction_trainer_v4');
+              migratedFrom = 'v4';
+            } else if (localStorage.getItem('reaction_trainer_v3')) {
+              raw = localStorage.getItem('reaction_trainer_v3');
+              migratedFrom = 'v3';
+            } else if (localStorage.getItem('reaction_trainer_v2')) {
+              raw = localStorage.getItem('reaction_trainer_v2');
+              migratedFrom = 'v2';
+            }
+          }
+          if (!raw) return { ...DEFAULT_CONFIG };
+          const parsed = JSON.parse(raw);
+          const cfg = { ...DEFAULT_CONFIG, ...parsed };
+          cfg.uiLang = cfg.uiLang === 'en' ? 'en' : 'zh';
+          cfg.numberCount = clampInt(cfg.numberCount, MIN_COUNT, MAX_COUNT, 4);
+          cfg.workSec = clampInt(cfg.workSec, 1, 600, 45);
+          cfg.totalSets = clampInt(cfg.totalSets, 1, 20, 4);
+          cfg.restSec = clampInt(cfg.restSec, 0, 180, 15);
+          cfg.targetCalls = clampInt(cfg.targetCalls, 1, 500, 20);
+          if (migratedFrom) {
+            cfg.numberCount = 4;
+            cfg.voiceCues = true;
+            if (migratedFrom !== 'v6') {
+              cfg.cueVolume = 1.0;
+            }
+            if (migratedFrom !== 'v6' && migratedFrom !== 'v5') {
+              cfg.voiceURI = '';
+            }
+            if (migratedFrom !== 'v6' && migratedFrom !== 'v5' && migratedFrom !== 'v4') {
+              cfg.cueStyle = 'soft';
+            }
+          }
+          if (!['soft', 'bell', 'whistle'].includes(cfg.cueStyle)) {
+            cfg.cueStyle = 'soft';
+          }
+          cfg.cueVolume = Math.max(0.1, Math.min(1.0, parseFloat(cfg.cueVolume) || 1.0));
+          return cfg;
+        } catch {
+          return { ...DEFAULT_CONFIG };
+        }
+      }
+
+      function saveConfig() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+        } catch {
+          // Ignore storage restrictions
+        }
+      }
+
+      function toneClass(num) {
+        return `tone-${((num - 1) % 6) + 1}`;
+      }
+
+      let config = loadConfig();
+      let zhVoiceBroken = false;
+      let lastSpeechNote = '';
+      const brokenVoiceURIs = new Set();
+
+      function dict() {
+        return I18N[config.uiLang] || I18N.zh;
+      }
+
+      function effectiveCueLang() {
+        if (config.lang !== 'zh-CN') return config.lang;
+        if (zhVoiceBroken) return 'en-US';
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          const all = window.speechSynthesis.getVoices() || [];
+          if (all.length > 0) {
+            const hasZh = all.some(v => v.lang && v.lang.toLowerCase().startsWith('zh'));
+            if (!hasZh) return 'en-US';
+          }
+        }
+        return 'zh-CN';
+      }
+
+      function voicePhrases() {
+        return VOICE_PHRASES[effectiveCueLang()] || VOICE_PHRASES['en-US'];
+      }
+
+      // Runtime state machine
+      // phase: idle | countdown | work | set_end | rest | paused | complete
+      let phase = 'idle';
+      let pausedFromPhase = null; // 'work' | 'rest'
+      let currentSet = 1;
+      let currentNum = null;
+      let callsMade = 0;
+      let counts = [];
+      let history = [];
+      let totalActiveWorkMs = 0;
+      let workSegmentStartMs = 0;
+
+      // Timers
+      let callTimer = null;
+      let phaseTimer = null;
+      let countdownTimer = null;
+      let restWarnTimers = [];
+      let progressRaf = null;
+
+      let phaseDeadlineMs = 0;
+      let phaseDurationMs = 0;
+      let remainingPhaseMsOnPause = 0;
+
+      let callDeadlineMs = 0;
+      let callWaitMs = 0;
+      let remainingCallMsOnPause = 0;
+      let lastRestWarningSec = null;
+      let restReadySpoken = false;
+      let workTimerStarted = false;
+
+      let focusMode = false;
+      let advancedOpen = false;
+      let audioCtx = null;
+      let cueBus = null;
+
+      function resetCounts() {
+        counts = Array.from({ length: config.numberCount }, () => 0);
+      }
+      resetCounts();
+
+      // DOM refs
+      const el = {
+        headerBadge: document.getElementById('header-badge'),
+        btnUiZh: document.getElementById('btn-ui-zh'),
+        btnUiEn: document.getElementById('btn-ui-en'),
+        stageDisplay: document.getElementById('stage-display'),
+        pulseRing: document.getElementById('pulse-ring'),
+        statusDot: document.getElementById('status-dot'),
+        statusLabel: document.getElementById('status-label'),
+        statSet: document.getElementById('stat-set'),
+        statRounds: document.getElementById('stat-rounds'),
+        statClock: document.getElementById('stat-clock'),
+        viewIdle: document.getElementById('view-idle'),
+        idleBadges: document.getElementById('idle-badges'),
+        idleHeadline: document.getElementById('idle-headline'),
+        idleSummary: document.getElementById('idle-summary'),
+        viewCountdown: document.getElementById('view-countdown'),
+        countdownNumber: document.getElementById('countdown-number'),
+        countdownSub: document.getElementById('countdown-sub'),
+        viewWork: document.getElementById('view-work'),
+        workPhaseTag: document.getElementById('work-phase-tag'),
+        workSetPill: document.getElementById('work-set-pill'),
+        activeNumber: document.getElementById('active-number'),
+        timerOnlyDisplay: document.getElementById('timer-only-display'),
+        setTimerWrap: document.getElementById('set-timer-wrap'),
+        setTimerHeader: document.getElementById('set-timer-header'),
+        setTimeBig: document.getElementById('set-time-big'),
+        setProgressBar: document.getElementById('set-progress-bar'),
+        fixedCallWrap: document.getElementById('fixed-call-wrap'),
+        fixedCallBar: document.getElementById('fixed-call-bar'),
+        nextHint: document.getElementById('next-hint'),
+        viewStop: document.getElementById('view-stop'),
+        stopHeadline: document.getElementById('stop-headline'),
+        stopSub: document.getElementById('stop-sub'),
+        viewRest: document.getElementById('view-rest'),
+        restCountdown: document.getElementById('rest-countdown'),
+        restProgressBar: document.getElementById('rest-progress-bar'),
+        restNextLabel: document.getElementById('rest-next-label'),
+        viewComplete: document.getElementById('view-complete'),
+        completeSummary: document.getElementById('complete-summary'),
+        btnStart: document.getElementById('btn-start'),
+        btnPause: document.getElementById('btn-pause'),
+        btnCallNow: document.getElementById('btn-call-now'),
+        btnSkipRest: document.getElementById('btn-skip-rest'),
+        btnStop: document.getElementById('btn-stop'),
+        btnTestVoice: document.getElementById('btn-test-voice'),
+        btnFocusMode: document.getElementById('btn-focus-mode'),
+        btnResetDefaults: document.getElementById('btn-reset-defaults'),
+        toggleMuteCallouts: document.getElementById('toggle-mute-callouts'),
+        calloutsSettingsCard: document.getElementById('callouts-settings-card'),
+        calloutsMutedPill: document.getElementById('callouts-muted-pill'),
+        callsMutedNote: document.getElementById('calls-muted-note'),
+        historyBar: document.getElementById('history-bar'),
+        distCounts: document.getElementById('dist-counts'),
+        historyChips: document.getElementById('history-chips'),
+        setupPanels: document.getElementById('setup-panels'),
+        btnCountDec: document.getElementById('btn-count-dec'),
+        btnCountInc: document.getElementById('btn-count-inc'),
+        inputNumberCount: document.getElementById('input-number-count'),
+        countQuickChips: document.getElementById('count-quick-chips'),
+        toggleNoRepeat: document.getElementById('toggle-no-repeat'),
+        toggleCountdown: document.getElementById('toggle-countdown'),
+        modeRandom: document.getElementById('mode-random'),
+        modeFixed: document.getElementById('mode-fixed'),
+        intervalRandomControls: document.getElementById('interval-random-controls'),
+        intervalFixedControls: document.getElementById('interval-fixed-controls'),
+        inputMinDelay: document.getElementById('input-min-delay'),
+        inputMaxDelay: document.getElementById('input-max-delay'),
+        inputFixedDelay: document.getElementById('input-fixed-delay'),
+        valMinDelay: document.getElementById('val-min-delay'),
+        valMaxDelay: document.getElementById('val-max-delay'),
+        valFixedDelay: document.getElementById('val-fixed-delay'),
+        sessionTimed: document.getElementById('session-timed'),
+        sessionCalls: document.getElementById('session-calls'),
+        sessionEndless: document.getElementById('session-endless'),
+        sessionTimedControls: document.getElementById('session-timed-controls'),
+        sessionCallsControls: document.getElementById('session-calls-controls'),
+        sessionEndlessControls: document.getElementById('session-endless-controls'),
+        btnWorkDec: document.getElementById('btn-work-dec'),
+        btnWorkInc: document.getElementById('btn-work-inc'),
+        inputWorkSec: document.getElementById('input-work-sec'),
+        workQuickChips: document.getElementById('work-quick-chips'),
+        btnSetsDec: document.getElementById('btn-sets-dec'),
+        btnSetsInc: document.getElementById('btn-sets-inc'),
+        inputSets: document.getElementById('input-sets'),
+        setsQuickChips: document.getElementById('sets-quick-chips'),
+        btnRestDec: document.getElementById('btn-rest-dec'),
+        btnRestInc: document.getElementById('btn-rest-inc'),
+        inputRestSec: document.getElementById('input-rest-sec'),
+        restQuickChips: document.getElementById('rest-quick-chips'),
+        inputTargetCalls: document.getElementById('input-target-calls'),
+        selectLang: document.getElementById('select-lang'),
+        selectAudioMode: document.getElementById('select-audio-mode'),
+        selectVoice: document.getElementById('select-voice'),
+        inputRate: document.getElementById('input-rate'),
+        valRate: document.getElementById('val-rate'),
+        toggleTransitionCues: document.getElementById('toggle-transition-cues'),
+        toggleVoiceCues: document.getElementById('toggle-voice-cues'),
+        inputCueVol: document.getElementById('input-cue-vol'),
+        valCueVol: document.getElementById('val-cue-vol'),
+        selectCueStyle: document.getElementById('select-cue-style'),
+        btnTestStopCue: document.getElementById('btn-test-stop-cue'),
+        btnTestWarnCue: document.getElementById('btn-test-warn-cue'),
+        btnTestGoCue: document.getElementById('btn-test-go-cue'),
+        btnTestDoneCue: document.getElementById('btn-test-done-cue'),
+        voiceFallbackWarn: document.getElementById('voice-fallback-warn'),
+        voiceDiag: document.getElementById('voice-diag'),
+        speechWarning: document.getElementById('speech-warning'),
+        btnToggleAdvanced: document.getElementById('btn-toggle-advanced'),
+        advancedPanel: document.getElementById('advanced-settings-panel'),
+        advancedSummary: document.getElementById('advanced-summary'),
+        advancedChevron: document.getElementById('advanced-chevron')
+      };
+
+      // Apply static UI strings for active UI language (zh / en)
+      function applyUiLanguage() {
+        const d = dict();
+        document.documentElement.lang = config.uiLang === 'zh' ? 'zh-CN' : 'en';
+        document.title = d.docTitle;
+
+        document.querySelectorAll('[data-i18n]').forEach(node => {
+          const key = node.getAttribute('data-i18n');
+          if (typeof d[key] === 'string') {
+            node.textContent = d[key];
+          }
+        });
+
+        el.btnUiZh.className = config.uiLang === 'zh'
+          ? 'px-2.5 py-1.5 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+          : 'px-2.5 py-1.5 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
+        el.btnUiEn.className = config.uiLang === 'en'
+          ? 'px-2.5 py-1.5 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+          : 'px-2.5 py-1.5 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
+
+        el.btnFocusMode.textContent = focusMode ? d.focusOff : d.focusOn;
+        el.stopHeadline.textContent = d.stopBig;
+
+        // Update auto voice option text without wiping selected voice
+        const firstOpt = el.selectVoice.querySelector('option[value=""]');
+        if (firstOpt) firstOpt.textContent = d.voiceAuto;
+      }
+
+      // Web Audio API cues (compressor-backed for loud, room-audible transitions)
+      function ensureAudio() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function getCueBus() {
+        const ctx = ensureAudio();
+        if (!ctx) return null;
+        if (!cueBus) {
+          const master = ctx.createGain();
+          master.gain.value = config.cueVolume || 1.0;
+          master.connect(ctx.destination);
+          cueBus = { input: master, master };
+        }
+        cueBus.master.gain.setValueAtTime(config.cueVolume || 1.0, ctx.currentTime);
+        return cueBus.input;
+      }
+
+      function scheduleTone(freq, durationSec, options = {}) {
+        const ctx = ensureAudio();
+        const dest = getCueBus();
+        if (!ctx || !dest) return;
+        const {
+          delay = 0,
+          type = 'sine',
+          volume = 0.22,
+          attack = 0.018,
+          sustain = 0.35,
+          freqEnd = null
+        } = options;
+        try {
+          const startAt = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, startAt);
+          if (freqEnd) {
+            osc.frequency.exponentialRampToValueAtTime(freqEnd, startAt + durationSec);
+          }
+          const holdEnd = startAt + Math.max(attack + 0.01, durationSec * sustain);
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(volume, startAt + attack);
+          gain.gain.setValueAtTime(volume * 0.9, holdEnd);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
+          osc.connect(gain);
+          gain.connect(dest);
+          osc.start(startAt);
+          osc.stop(startAt + durationSec + 0.03);
+        } catch {
+          // Ignore audio errors
+        }
+      }
+
+      function playGentleWhistle(delaySec, durationSec, baseFreq = 1850, volume = 0.2) {
+        const ctx = ensureAudio();
+        const dest = getCueBus();
+        if (!ctx || !dest) return;
+        try {
+          const startAt = ctx.currentTime + delaySec;
+          const endAt = startAt + durationSec;
+
+          const carrier = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const gain = ctx.createGain();
+
+          carrier.type = 'sine';
+          carrier.frequency.setValueAtTime(baseFreq * 0.96, startAt);
+          carrier.frequency.exponentialRampToValueAtTime(baseFreq, startAt + 0.04);
+
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(24, startAt);
+          lfoGain.gain.setValueAtTime(32, startAt);
+          lfo.connect(lfoGain);
+          lfoGain.connect(carrier.frequency);
+
+          const holdEnd = Math.max(startAt + 0.04, endAt - 0.06);
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.025);
+          gain.gain.setValueAtTime(volume * 0.85, holdEnd);
+          gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+
+          carrier.connect(gain);
+          gain.connect(dest);
+
+          carrier.start(startAt);
+          lfo.start(startAt);
+          carrier.stop(endAt + 0.03);
+          lfo.stop(endAt + 0.03);
+        } catch {
+          scheduleTone(baseFreq, durationSec, { delay: delaySec, type: 'sine', volume: 0.16 });
+        }
+      }
+
+      function playSoftNote(delaySec, freq, durationSec = 0.42, volume = 0.24) {
+        // Warm mellow chime: pure sine fundamental + very subtle octave shimmer
+        scheduleTone(freq, durationSec, { delay: delaySec, type: 'sine', volume, attack: 0.016, sustain: 0.22 });
+        scheduleTone(freq * 2.0, durationSec * 0.55, { delay: delaySec, type: 'sine', volume: volume * 0.22, attack: 0.012, sustain: 0.12 });
+      }
+
+      function playWarmBell(delaySec, baseFreq, volume = 0.26, ringSec = 0.58) {
+        scheduleTone(baseFreq, ringSec, { delay: delaySec, type: 'sine', volume, attack: 0.01, sustain: 0.14 });
+        scheduleTone(baseFreq * 2.0, ringSec * 0.6, { delay: delaySec, type: 'sine', volume: volume * 0.32, attack: 0.008, sustain: 0.1 });
+      }
+
+      const CALL_TONES = [440.0, 493.88, 523.25, 587.33, 659.25, 783.99];
+
+      function playCallTone(num) {
+        if (config.audioMode === 'voice_only') return;
+        scheduleTone(CALL_TONES[(num - 1) % CALL_TONES.length], 0.11, { type: 'sine', volume: 0.14, attack: 0.012, sustain: 0.25 });
+      }
+
+      // Built-in speech synthesis (GC-safe & Chrome/Safari cancel-safe)
+      const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+      if (!speechSupported) {
+        el.speechWarning.classList.remove('hidden');
+      }
+
+      let speechSeq = 0;
+      let pendingSpeechTimer = null;
+      let speechStartWatchdog = null;
+      let activeUtterance = null;
+      let lastCancelAtMs = 0;
+
+      const ELOQUENCE_OR_NOVELTY_RE = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i;
+      const CANTONESE_RE = /zh[-_]hk|\byue\b|sin[- ]?ji|粤|粵/i;
+
+      function clearSpeechStartWatchdog() {
+        if (speechStartWatchdog) {
+          clearTimeout(speechStartWatchdog);
+          speechStartWatchdog = null;
+        }
+      }
+
+      function cancelSpeech() {
+        speechSeq += 1;
+        if (pendingSpeechTimer) {
+          clearTimeout(pendingSpeechTimer);
+          pendingSpeechTimer = null;
+        }
+        clearSpeechStartWatchdog();
+        activeUtterance = null;
+        if (speechSupported) {
+          try {
+            if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+              window.speechSynthesis.cancel();
+              lastCancelAtMs = Date.now();
+            }
+          } catch { /* ignore */ }
+        }
+      }
+
+      function scoreVoiceForLang(v, lang, ignoreBroken = false) {
+        const n = (v.name || '').toLowerCase();
+        const vl = (v.lang || '').toLowerCase();
+        const target = lang.toLowerCase();
+        const isZh = target.startsWith('zh');
+        let s = 0;
+
+        if (!ignoreBroken && v.voiceURI && brokenVoiceURIs.has(v.voiceURI)) {
+          s -= 500;
+        }
+        if (ELOQUENCE_OR_NOVELTY_RE.test(n)) {
+          s -= 140;
+        }
+
+        if (isZh) {
+          const isCantonese = CANTONESE_RE.test(vl) || CANTONESE_RE.test(n);
+          if (isCantonese) s -= 150;
+
+          if (/google/.test(n) && (/普通话|普通話|cmn|zh[-_]cn/.test(n) || vl === 'zh-cn' || vl === 'zh_cn')) {
+            s += 180;
+          } else if (/xiaoxiao|yunxi|yunjian|xiaoyi|huihui|yaoyao|kangkang/.test(n)) {
+            s += 170;
+          } else if (/natural|neural|enhanced|premium|siri/.test(n) && !isCantonese) {
+            s += 160;
+          } else if (/google/.test(n) && (/國語|国语|zh[-_]tw/.test(n) || vl === 'zh-tw' || vl === 'zh_tw')) {
+            s += 145;
+          } else if (/mei[- ]?jia|美佳/.test(n)) {
+            s += 135;
+          } else if (/ting[- ]?ting|婷婷/.test(n)) {
+            s += 65;
+          } else if (!isCantonese) {
+            s += 50;
+          }
+
+          if (vl === 'zh-cn' || vl === 'zh_cn') s += 15;
+          else if (vl === 'zh-tw' || vl === 'zh_tw') s += 5;
+        } else {
+          if (/natural|neural|enhanced|premium|siri/.test(n)) s += 160;
+          else if (/google us english/.test(n)) s += 145;
+          else if (/samantha|alex|daniel|karen|ava|allison|nicky|aria|jenny|guy/.test(n)) s += 140;
+          if (v.localService) s += 40;
+          if (vl === target) s += 15;
+        }
+
+        if (v.default) s += 2;
+        return s;
+      }
+
+      function getFilteredVoices(lang, ignoreBroken = false) {
+        if (!speechSupported) return [];
+        const all = window.speechSynthesis.getVoices() || [];
+        const prefix = lang.toLowerCase().split('-')[0];
+        const matching = all.filter(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
+        matching.sort((a, b) => scoreVoiceForLang(b, lang, ignoreBroken) - scoreVoiceForLang(a, lang, ignoreBroken));
+        return matching;
+      }
+
+      function getCandidateVoices(lang) {
+        if (!speechSupported) return [];
+        const ranked = getFilteredVoices(lang, false).filter(v => !(v.voiceURI && brokenVoiceURIs.has(v.voiceURI)));
+        const list = [];
+        const seen = new Set();
+        const add = (v) => {
+          if (!v) return;
+          const key = v.voiceURI || `${v.name}|${v.lang}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          list.push(v);
+        };
+
+        // Respect explicit user voice pick first (unless already proven silent/broken)
+        if (lang === config.lang && config.voiceURI) {
+          const exact = ranked.find(v => v.voiceURI === config.voiceURI);
+          if (exact) add(exact);
+        }
+
+        // Top natural voices (e.g., Google 普通话 Online + Meijia Local)
+        for (const v of ranked) {
+          if (list.length >= 4) break;
+          add(v);
+        }
+
+        // Guarantee at least one non-broken Local voice in the failover chain in case Online voices stall
+        const hasLocal = list.some(v => v.localService);
+        if (!hasLocal) {
+          const bestLocal = ranked.find(v => v.localService);
+          if (bestLocal) add(bestLocal);
+        }
+
+        return list.slice(0, 5);
+      }
+
+      function updateVoiceDiag() {
+        if (!el.voiceDiag) return;
+        if (!speechSupported) {
+          el.voiceDiag.textContent = 'TTS: unsupported';
+          return;
+        }
+        const all = window.speechSynthesis.getVoices() || [];
+        const zhVoices = getFilteredVoices('zh-CN', true);
+        const enVoices = getFilteredVoices('en-US', true);
+        const effLang = effectiveCueLang();
+        const activeV = pickVoice(effLang);
+        const activeName = activeV ? `${activeV.name} (${activeV.localService ? 'Local' : 'Online'})` : 'Browser Default';
+        const showFallbackBanner = config.lang === 'zh-CN' && ((all.length > 0 && zhVoices.length === 0) || zhVoiceBroken);
+
+        if (el.voiceFallbackWarn) {
+          el.voiceFallbackWarn.classList.toggle('hidden', !showFallbackBanner);
+          if (showFallbackBanner) {
+            el.voiceFallbackWarn.textContent = config.uiLang === 'zh'
+              ? `当前浏览器未检测到可用中文语音包（中文 ${zhVoices.length} / 英文 ${enVoices.length}），状态播报已自动回退英文语音以确保有声。`
+              : `No working Chinese (zh-CN) voice detected (${zhVoices.length} zh / ${enVoices.length} en); status cues automatically fell back to English.`;
+          }
+        }
+
+        const skipTag = brokenVoiceURIs.size > 0
+          ? (config.uiLang === 'zh' ? ` · 已跳过 ${brokenVoiceURIs.size} 个异常音色` : ` · skipped ${brokenVoiceURIs.size}`)
+          : '';
+        const base = config.uiLang === 'zh'
+          ? `语音包: 中文 ${zhVoices.length} / 英文 ${enVoices.length} · 当前: ${activeName}${skipTag}`
+          : `Voices: ${zhVoices.length} zh / ${enVoices.length} en · Active: ${activeName}${skipTag}`;
+        el.voiceDiag.textContent = lastSpeechNote ? `${base} · ${lastSpeechNote}` : base;
+      }
+
+      function populateVoiceSelect() {
+        if (!speechSupported) return;
+        const voices = getFilteredVoices(config.lang, true);
+        const prev = config.voiceURI;
+        el.selectVoice.innerHTML = `<option value="">${dict().voiceAuto}</option>`;
+        voices.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.voiceURI;
+          const locTag = v.localService ? 'Local' : 'Online';
+          opt.textContent = `${v.name} (${v.lang} · ${locTag})`;
+          el.selectVoice.appendChild(opt);
+        });
+        const exists = voices.some(v => v.voiceURI === prev);
+        config.voiceURI = exists ? prev : '';
+        el.selectVoice.value = config.voiceURI;
+        updateVoiceDiag();
+      }
+
+      function pickVoice(lang, preferLocalOnly = false) {
+        if (!speechSupported) return null;
+        const voices = getFilteredVoices(lang, false);
+        if (!voices.length) return null;
+        const nonBroken = voices.filter(v => !(v.voiceURI && brokenVoiceURIs.has(v.voiceURI)));
+        const pool = nonBroken.length ? nonBroken : voices;
+        if (preferLocalOnly) {
+          return pool.find(v => v.localService) || pool[0];
+        }
+        if (lang === config.lang && config.voiceURI) {
+          const exact = pool.find(v => v.voiceURI === config.voiceURI);
+          if (exact) return exact;
+        }
+        return pool[0];
+      }
+
+      if (speechSupported) {
+        populateVoiceSelect();
+        if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+          window.speechSynthesis.onvoiceschanged = populateVoiceSelect;
+        }
+      }
+
+      function speakReliable(text, options = {}) {
+        const {
+          lang = config.lang,
+          rate = config.rate,
+          pitch = 1.02,
+          delayMs = 0,
+          onDone = null,
+          fallbackMs = 3400,
+          fallbackText = null
+        } = options;
+
+        let doneCalled = false;
+        let fallbackTimer = null;
+        const finishOnce = () => {
+          if (doneCalled) return;
+          doneCalled = true;
+          clearSpeechStartWatchdog();
+          if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+          if (typeof onDone === 'function') onDone();
+        };
+
+        if (!speechSupported) {
+          if (typeof onDone === 'function') {
+            setTimeout(finishOnce, Math.max(0, delayMs));
+          }
+          return;
+        }
+
+        const mySeq = ++speechSeq;
+        if (pendingSpeechTimer) {
+          clearTimeout(pendingSpeechTimer);
+          pendingSpeechTimer = null;
+        }
+        clearSpeechStartWatchdog();
+
+        const needsFlush = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+        if (needsFlush) {
+          try {
+            window.speechSynthesis.cancel();
+            lastCancelAtMs = Date.now();
+          } catch { /* ignore */ }
+        }
+        const sinceCancel = Date.now() - lastCancelAtMs;
+        const flushGap = sinceCancel < 80 ? (80 - sinceCancel) : 0;
+        const effectiveDelay = Math.max(delayMs, flushGap);
+
+        if (typeof onDone === 'function') {
+          fallbackTimer = setTimeout(finishOnce, effectiveDelay + fallbackMs);
+        }
+
+        const candidates = getCandidateVoices(lang);
+        const totalPrimaryAttempts = Math.max(1, candidates.length);
+
+        const dispatch = (attempt = 0) => {
+          if (mySeq !== speechSeq) return;
+          clearSpeechStartWatchdog();
+          try {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
+
+            const useEnFallback = (attempt >= totalPrimaryAttempts && fallbackText && lang === 'zh-CN');
+            if (attempt >= totalPrimaryAttempts && !useEnFallback) {
+              finishOnce();
+              return;
+            }
+
+            const speakLang = useEnFallback ? 'en-US' : lang;
+            const speakStr = useEnFallback ? String(fallbackText) : String(text);
+            const chosenVoice = useEnFallback
+              ? pickVoice('en-US', true)
+              : (candidates[attempt] || null);
+
+            const utter = new SpeechSynthesisUtterance(speakStr);
+            if (chosenVoice) {
+              utter.voice = chosenVoice;
+              utter.lang = chosenVoice.lang || speakLang;
+            } else {
+              utter.lang = speakLang;
+            }
+            utter.rate = rate;
+            utter.pitch = pitch;
+            utter.volume = 1.0;
+
+            let started = false;
+            let settled = false;
+            const dispatchedAt = Date.now();
+            const voiceLabel = chosenVoice ? chosenVoice.name : 'Default';
+
+            const advanceOnFailure = (reasonText, markBroken = true) => {
+              if (settled || mySeq !== speechSeq) return;
+              settled = true;
+              clearSpeechStartWatchdog();
+              if (activeUtterance === utter) activeUtterance = null;
+              if (markBroken && chosenVoice && chosenVoice.voiceURI && !useEnFallback) {
+                brokenVoiceURIs.add(chosenVoice.voiceURI);
+              }
+              lastSpeechNote = reasonText;
+              updateVoiceDiag();
+
+              const nextAttempt = attempt + 1;
+              if (nextAttempt < totalPrimaryAttempts) {
+                pendingSpeechTimer = setTimeout(() => dispatch(nextAttempt), 45);
+              } else if (!useEnFallback && lang === 'zh-CN' && fallbackText) {
+                zhVoiceBroken = true;
+                updateVoiceDiag();
+                pendingSpeechTimer = setTimeout(() => dispatch(totalPrimaryAttempts), 45);
+              } else {
+                finishOnce();
+              }
+            };
+
+            // Watchdog: if an Online or broken Local voice stalls silently without firing onstart
+            const startTimeoutMs = (chosenVoice && !chosenVoice.localService) ? 1300 : 1700;
+            speechStartWatchdog = setTimeout(() => {
+              if (settled || started || mySeq !== speechSeq) return;
+              try {
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                  window.speechSynthesis.cancel();
+                  lastCancelAtMs = Date.now();
+                }
+              } catch { /* ignore */ }
+              advanceOnFailure(`${voiceLabel} 超时切换`, true);
+            }, startTimeoutMs);
+
+            utter.onstart = () => {
+              if (settled || mySeq !== speechSeq) return;
+              started = true;
+              clearSpeechStartWatchdog();
+              if (typeof onDone === 'function') {
+                if (fallbackTimer) clearTimeout(fallbackTimer);
+                fallbackTimer = setTimeout(finishOnce, Math.max(2600, fallbackMs));
+              }
+              lastSpeechNote = `"${speakStr}" (${voiceLabel} playing)`;
+              updateVoiceDiag();
+            };
+
+            utter.onend = () => {
+              if (settled) return;
+              clearSpeechStartWatchdog();
+              if (activeUtterance === utter) activeUtterance = null;
+              const elapsed = Date.now() - dispatchedAt;
+              const hanziCount = (speakStr.match(/[\u4e00-\u9fff]/g) || []).length;
+              const minExpectedMs = hanziCount >= 3
+                ? Math.round(Math.min(600, Math.max(260, hanziCount * 68)) / Math.max(0.85, rate))
+                : 35;
+              const looksSilent = (hanziCount >= 3 && elapsed < minExpectedMs) || (!started && elapsed < 35);
+
+              if (looksSilent && !useEnFallback && mySeq === speechSeq) {
+                advanceOnFailure(`跳过静音 ${voiceLabel} (${elapsed}ms)`, true);
+                return;
+              }
+              settled = true;
+              lastSpeechNote = `"${speakStr}" (${voiceLabel} OK ${elapsed}ms)`;
+              updateVoiceDiag();
+              finishOnce();
+            };
+
+            utter.onerror = (ev) => {
+              if (settled) return;
+              clearSpeechStartWatchdog();
+              if (activeUtterance === utter) activeUtterance = null;
+              const errCode = (ev && ev.error) ? ev.error : 'error';
+              if (mySeq !== speechSeq) {
+                settled = true;
+                return;
+              }
+              advanceOnFailure(`${voiceLabel} err:${errCode}`, true);
+            };
+
+            activeUtterance = utter;
+            lastSpeechNote = `"${speakStr}" (${voiceLabel} queued)`;
+            updateVoiceDiag();
+            window.speechSynthesis.speak(utter);
+          } catch (err) {
+            clearSpeechStartWatchdog();
+            lastSpeechNote = `catch: ${err && err.message ? err.message : 'failed'}`;
+            updateVoiceDiag();
+            finishOnce();
+          }
+        };
+
+        if (effectiveDelay > 0) {
+          pendingSpeechTimer = setTimeout(() => dispatch(0), effectiveDelay);
+        } else {
+          dispatch(0);
+        }
+      }
+
+      function speakText(text) {
+        if (!speechSupported || config.audioMode === 'chime_only') return;
+        speakReliable(String(text), { lang: effectiveCueLang(), rate: config.rate, pitch: 1.02 });
+      }
+
+      function speakCueWord(word, options = {}) {
+        const {
+          force = false,
+          delayMs = 0,
+          lang = effectiveCueLang(),
+          onDone = null,
+          fallbackMs = 3400,
+          fallbackText = null
+        } = options;
+        if (!force && !config.voiceCues) {
+          if (typeof onDone === 'function') setTimeout(onDone, delayMs);
+          return;
+        }
+        speakReliable(word, {
+          lang,
+          rate: Math.max(1.0, config.rate),
+          pitch: 1.03,
+          delayMs,
+          onDone,
+          fallbackMs,
+          fallbackText
+        });
+      }
+
+      function warmUpSpeech() {
+        ensureAudio();
+        if (!speechSupported) return;
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+        } catch {
+          // Ignore warmup errors
+        }
+      }
+
+      function playSetStartToneOnly(force = false) {
+        if (!force && !config.transitionCues) return;
+        const style = config.cueStyle || 'soft';
+        if (style === 'whistle') {
+          playGentleWhistle(0, 0.26, 1850, 0.18);
+        } else if (style === 'bell') {
+          playWarmBell(0, 659.25, 0.24, 0.52);
+        } else {
+          playSoftNote(0, 523.25, 0.28, 0.22);
+          playSoftNote(0.13, 659.25, 0.36, 0.24);
+        }
+      }
+
+      function playSetEndToneOnly(force = false) {
+        if (!force && !config.transitionCues) return;
+        const style = config.cueStyle || 'soft';
+        if (style === 'whistle') {
+          playGentleWhistle(0, 0.14, 1780, 0.18);
+          playGentleWhistle(0.2, 0.34, 1700, 0.2);
+        } else if (style === 'bell') {
+          playWarmBell(0, 587.33, 0.25, 0.38);
+          playWarmBell(0.2, 493.88, 0.26, 0.56);
+        } else {
+          playSoftNote(0, 659.25, 0.24, 0.22);
+          playSoftNote(0.14, 493.88, 0.24, 0.22);
+          playSoftNote(0.28, 392.0, 0.42, 0.24);
+        }
+      }
+
+      // Gentle "GO / START SET" attention chime + language-matched voice announcement
+      function playSetStartCue(options = {}) {
+        const { force = false, setNum = 1, totalSets = 1, onVoiceDone = null, tone = true, voice = true } = options;
+        if (tone) {
+          playSetStartToneOnly(force);
+        }
+        const vp = voicePhrases();
+        const enVp = VOICE_PHRASES['en-US'];
+        const phrase = (totalSets > 1 && setNum > 1) ? vp.goNext(setNum) : vp.goFirst;
+        const enFallback = (totalSets > 1 && setNum > 1) ? enVp.goNext(setNum) : enVp.goFirst;
+        if (voice && (force || config.voiceCues)) {
+          speakCueWord(phrase, {
+            force,
+            delayMs: 0,
+            onDone: onVoiceDone,
+            fallbackMs: 3600,
+            fallbackText: enFallback
+          });
+        } else if (typeof onVoiceDone === 'function') {
+          setTimeout(onVoiceDone, (tone && (force || config.transitionCues)) ? 380 : 0);
+        }
+      }
+
+      // Gentle, clear "STOP / SET ENDED" attention chime + language-matched voice announcement
+      function playSetEndCue(options = {}) {
+        const { force = false, enteringRest = true, tone = true, voice = true } = options;
+        if (tone) {
+          playSetEndToneOnly(force);
+        }
+        const vp = voicePhrases();
+        const enVp = VOICE_PHRASES['en-US'];
+        const phrase = enteringRest ? vp.stopRest : vp.stopNext;
+        const enFallback = enteringRest ? enVp.stopRest : enVp.stopNext;
+        if (voice && (force || config.voiceCues)) {
+          speakCueWord(phrase, {
+            force,
+            delayMs: 0,
+            fallbackText: enFallback
+          });
+        }
+      }
+
+      // Soft rounded readiness nudge beep (gentle sine, never harsh or piercing)
+      function playReadinessBeep(step = 2, options = {}) {
+        const { force = false } = options;
+        if (force || config.transitionCues) {
+          const pitchMap = { 3: 440, 2: 493.88, 1: 554.37 };
+          const freq = pitchMap[step] || 493.88;
+          scheduleTone(freq, 0.14, { delay: 0, type: 'sine', volume: 0.18, attack: 0.015, sustain: 0.25 });
+        }
+      }
+
+      // Warm pleasant workout complete chime + language-matched voice announcement
+      function playCompleteCue(options = {}) {
+        const { force = false } = options;
+        if (force || config.transitionCues) {
+          const style = config.cueStyle || 'soft';
+          if (style === 'whistle') {
+            playGentleWhistle(0, 0.13, 1800, 0.18);
+            playGentleWhistle(0.18, 0.13, 1800, 0.18);
+            playGentleWhistle(0.36, 0.4, 1900, 0.22);
+          } else if (style === 'bell') {
+            playWarmBell(0, 523.25, 0.24, 0.42);
+            playWarmBell(0.18, 659.25, 0.25, 0.42);
+            playWarmBell(0.36, 783.99, 0.28, 0.72);
+          } else {
+            playSoftNote(0, 523.25, 0.3, 0.22);
+            playSoftNote(0.15, 659.25, 0.32, 0.24);
+            playSoftNote(0.3, 783.99, 0.58, 0.26);
+          }
+        }
+        if (force || config.voiceCues) {
+          speakCueWord(voicePhrases().complete, {
+            force,
+            delayMs: 0,
+            fallbackText: VOICE_PHRASES['en-US'].complete
+          });
+        }
+      }
+
+      // Utilities
+      function formatClock(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function formatElapsed(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function getNextDelayMs() {
+        if (config.intervalMode === 'fixed') {
+          return Math.round(config.fixedDelay * 1000);
+        }
+        const min = Math.min(config.minDelay, config.maxDelay);
+        const max = Math.max(config.minDelay, config.maxDelay);
+        const sec = min + Math.random() * (max - min);
+        return Math.round(sec * 1000);
+      }
+
+      function pickNextNumber() {
+        const total = config.numberCount;
+        const candidates = Array.from({ length: total }, (_, i) => i + 1);
+        if (config.noRepeat && currentNum !== null && total > 1) {
+          const filtered = candidates.filter(n => n !== currentNum);
+          return filtered[Math.floor(Math.random() * filtered.length)];
+        }
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      function clearRestWarnTimers() {
+        while (restWarnTimers.length) {
+          clearTimeout(restWarnTimers.pop());
+        }
+      }
+
+      function clearAllTimers() {
+        if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+        if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
+        if (countdownTimer) { clearTimeout(countdownTimer); countdownTimer = null; }
+        clearRestWarnTimers();
+        if (progressRaf) { cancelAnimationFrame(progressRaf); progressRaf = null; }
+      }
+
+      // UI Render Helpers
+      function renderChipGroup(container, values, activeValue, formatFn, onSelect) {
+        container.innerHTML = '';
+        values.forEach(val => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = val === activeValue;
+          btn.className = isActive
+            ? 'px-2 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+            : 'px-2 py-1 rounded-md text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] cursor-pointer';
+          btn.textContent = formatFn(val);
+          btn.addEventListener('click', () => onSelect(val));
+          container.appendChild(btn);
+        });
+      }
+
+      function renderAllSettings() {
+        const d = dict();
+        const muted = config.muteCallouts;
+        el.headerBadge.textContent = muted ? d.timerBadge : `1-${config.numberCount}`;
+        el.inputNumberCount.value = String(config.numberCount);
+        el.toggleMuteCallouts.checked = muted;
+
+        el.calloutsSettingsCard.classList.toggle('opacity-60', muted);
+        el.calloutsMutedPill.classList.toggle('hidden', !muted);
+        el.callsMutedNote.classList.toggle('hidden', !(muted && config.sessionMode === 'calls'));
+
+        renderChipGroup(el.countQuickChips, QUICK_COUNTS, config.numberCount, n => String(n), setNumberCount);
+
+        if (muted) {
+          el.idleBadges.innerHTML = `<span class="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${d.idleMutedBanner}</span>`;
+          el.idleHeadline.textContent = d.idleHeadlineMuted;
+        } else {
+          el.idleBadges.innerHTML = Array.from({ length: config.numberCount }, (_, i) => {
+            const n = i + 1;
+            return `<span class="${toneClass(n)} tone-solid-bg text-[var(--primary-foreground)] w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm tabular-nums">${n}</span>`;
+          }).join('');
+          el.idleHeadline.textContent = d.idleHeadlineNormal;
+        }
+
+        // Interval controls
+        const isRandom = config.intervalMode === 'random';
+        el.modeRandom.className = isRandom
+          ? 'px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+          : 'px-2.5 py-1 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
+        el.modeFixed.className = !isRandom
+          ? 'px-2.5 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+          : 'px-2.5 py-1 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
+
+        el.intervalRandomControls.classList.toggle('hidden', !isRandom);
+        el.intervalFixedControls.classList.toggle('hidden', isRandom);
+        el.inputMinDelay.value = config.minDelay;
+        el.inputMaxDelay.value = config.maxDelay;
+        el.inputFixedDelay.value = config.fixedDelay;
+        el.valMinDelay.textContent = `${Number(config.minDelay).toFixed(1)}s`;
+        el.valMaxDelay.textContent = `${Number(config.maxDelay).toFixed(1)}s`;
+        el.valFixedDelay.textContent = `${Number(config.fixedDelay).toFixed(1)}s`;
+
+        // Session mode controls
+        const modes = [
+          [el.sessionTimed, 'timed'],
+          [el.sessionCalls, 'calls'],
+          [el.sessionEndless, 'endless']
+        ];
+        modes.forEach(([btn, key]) => {
+          btn.className = config.sessionMode === key
+            ? 'px-2 py-1 font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition'
+            : 'px-2 py-1 font-medium bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer transition';
+        });
+
+        el.sessionTimedControls.classList.toggle('hidden', config.sessionMode !== 'timed');
+        el.sessionCallsControls.classList.toggle('hidden', config.sessionMode !== 'calls');
+        el.sessionEndlessControls.classList.toggle('hidden', config.sessionMode !== 'endless');
+
+        el.inputWorkSec.value = String(config.workSec);
+        el.inputSets.value = String(config.totalSets);
+        el.inputRestSec.value = String(config.restSec);
+        el.inputTargetCalls.value = String(config.targetCalls);
+
+        renderChipGroup(el.workQuickChips, WORK_PRESETS, config.workSec, s => `${s}s`, (s) => {
+          config.workSec = s;
+          saveConfig();
+          renderAllSettings();
+        });
+        renderChipGroup(el.setsQuickChips, SET_PRESETS, config.totalSets, n => `${n}x`, (n) => {
+          config.totalSets = n;
+          saveConfig();
+          renderAllSettings();
+        });
+        renderChipGroup(el.restQuickChips, REST_PRESETS, config.restSec, s => `${s}s`, (s) => {
+          config.restSec = s;
+          saveConfig();
+          renderAllSettings();
+        });
+
+        // Voice & rules
+        el.selectLang.value = config.lang;
+        el.selectAudioMode.value = config.audioMode;
+        el.inputRate.value = config.rate;
+        el.valRate.textContent = `${Number(config.rate).toFixed(2)}x`;
+        el.toggleNoRepeat.checked = config.noRepeat;
+        el.toggleCountdown.checked = config.countdownEnabled;
+        el.toggleTransitionCues.checked = config.transitionCues;
+        el.toggleVoiceCues.checked = config.voiceCues;
+        el.inputCueVol.value = String(config.cueVolume);
+        el.valCueVol.textContent = `${Math.round((config.cueVolume || 1.0) * 100)}%`;
+        el.selectCueStyle.value = config.cueStyle || 'soft';
+
+        if (el.advancedSummary) {
+          const langShort = config.lang === 'zh-CN' ? d.summaryVoiceZh : d.summaryVoiceEn;
+          const styleShort = config.cueStyle === 'bell'
+            ? d.styleShortBell
+            : (config.cueStyle === 'whistle' ? d.styleShortWhistle : d.styleShortSoft);
+          el.advancedSummary.textContent = `${langShort} · ${styleShort} · ${Number(config.rate).toFixed(2)}x`;
+        }
+
+        // Idle summary & top clock
+        let sessionStr = d.summaryEndless;
+        if (config.sessionMode === 'timed') {
+          sessionStr = d.summaryTimed(config.totalSets, config.workSec, config.restSec);
+        } else if (config.sessionMode === 'calls') {
+          sessionStr = d.summaryCalls(config.targetCalls);
+        }
+
+        if (muted) {
+          const cueStr = (config.transitionCues || config.voiceCues) ? d.summaryCuesOn : d.summarySilent;
+          el.idleSummary.textContent = d.summaryMuted(sessionStr, cueStr);
+        } else {
+          const paceStr = isRandom
+            ? d.summaryRandom(Number(config.minDelay).toFixed(1), Number(config.maxDelay).toFixed(1))
+            : d.summaryFixed(Number(config.fixedDelay).toFixed(1));
+          const voiceStr = config.audioMode === 'chime_only'
+            ? d.summaryChimeOnly
+            : (config.lang === 'zh-CN' ? d.summaryVoiceZh : d.summaryVoiceEn);
+          el.idleSummary.textContent = d.summaryNormal(config.numberCount, paceStr, sessionStr, voiceStr);
+        }
+
+        if (phase === 'idle') {
+          el.statClock.textContent = config.sessionMode === 'timed' ? formatClock(config.workSec * 1000) : '00:00';
+          el.statSet.classList.toggle('hidden', config.sessionMode !== 'timed');
+          el.statSet.textContent = d.setLabel(1, config.totalSets);
+          el.statRounds.classList.toggle('hidden', muted);
+        }
+
+        if (phase === 'work') {
+          updateWorkHintAndMode();
+        }
+      }
+
+      function setNumberCount(newCount) {
+        const clamped = clampInt(newCount, MIN_COUNT, MAX_COUNT, 4);
+        config.numberCount = clamped;
+        counts = Array.from({ length: clamped }, (_, i) => counts[i] || 0);
+        saveConfig();
+        renderAllSettings();
+        renderStats();
+      }
+
+      function clearStageStyle() {
+        el.stageDisplay.classList.remove(
+          'tone-1', 'tone-2', 'tone-3', 'tone-4', 'tone-5', 'tone-6',
+          'tone-accent-bg', 'tone-accent-border',
+          'timer-accent-bg', 'timer-accent-border',
+          'rest-accent-bg', 'rest-accent-border',
+          'stop-accent-bg', 'stop-accent-border',
+          'border-dashed'
+        );
+      }
+
+      function applyTimerOnlyWorkStyle() {
+        clearStageStyle();
+        el.stageDisplay.classList.add('timer-accent-bg', 'timer-accent-border');
+      }
+
+      function renderActiveNumber(animate = true) {
+        if (config.muteCallouts) {
+          applyTimerOnlyWorkStyle();
+          return;
+        }
+        if (!currentNum) return;
+        const tClass = toneClass(currentNum);
+        clearStageStyle();
+        el.stageDisplay.classList.add(tClass, 'tone-accent-bg', 'tone-accent-border');
+
+        el.activeNumber.textContent = String(currentNum);
+        el.activeNumber.className = `${tClass} tone-text text-8xl sm:text-9xl font-black tabular-nums leading-none select-none`;
+        el.fixedCallBar.className = `${tClass} tone-solid-bg h-full rounded-full transition-none`;
+
+        if (animate) {
+          el.activeNumber.classList.remove('animate-call-pop');
+          el.pulseRing.className = `pointer-events-none absolute inset-3 rounded-2xl border-2 ${tClass} tone-accent-border opacity-0`;
+          void el.activeNumber.offsetWidth;
+          el.activeNumber.classList.add('animate-call-pop');
+          el.pulseRing.classList.add('animate-pulse-ring');
+        }
+      }
+
+      function updateWorkHintAndMode() {
+        const d = dict();
+        const muted = config.muteCallouts;
+        const isRandom = config.intervalMode === 'random';
+
+        el.workPhaseTag.textContent = muted ? d.workPhaseTimer : d.workPhaseCall;
+        el.activeNumber.classList.toggle('hidden', muted);
+        el.timerOnlyDisplay.classList.toggle('hidden', !muted);
+        el.setTimerHeader.classList.toggle('hidden', muted);
+        el.fixedCallWrap.classList.toggle('hidden', muted || isRandom || phase !== 'work');
+        el.btnCallNow.classList.toggle('hidden', muted || phase !== 'work');
+        el.statRounds.classList.toggle('hidden', muted && callsMade === 0);
+
+        if (muted) {
+          applyTimerOnlyWorkStyle();
+          el.nextHint.textContent = config.sessionMode === 'timed'
+            ? (currentSet < config.totalSets
+              ? (config.restSec > 0 ? d.hintTimerNextRest(config.restSec) : d.hintTimerNextSet(currentSet + 1))
+              : d.hintTimerFinal)
+            : d.hintTimerEndless;
+        } else {
+          if (currentNum) renderActiveNumber(false);
+          el.nextHint.textContent = isRandom
+            ? d.hintRandom(Number(config.minDelay).toFixed(1), Number(config.maxDelay).toFixed(1))
+            : d.hintFixed(Number(config.fixedDelay).toFixed(1));
+        }
+      }
+
+      function renderStats() {
+        const d = dict();
+        el.statRounds.textContent = d.callsLabel(callsMade, config.sessionMode === 'calls' ? config.targetCalls : null);
+        el.statRounds.classList.toggle('hidden', config.muteCallouts && callsMade === 0);
+
+        if (config.sessionMode === 'timed') {
+          el.statSet.classList.remove('hidden');
+          el.statSet.textContent = d.setLabel(currentSet, config.totalSets);
+          el.workSetPill.classList.remove('hidden');
+          el.workSetPill.textContent = d.setLabel(currentSet, config.totalSets);
+        } else {
+          el.statSet.classList.add('hidden');
+          el.workSetPill.classList.add('hidden');
+        }
+
+        if (history.length > 0) {
+          el.historyBar.classList.remove('hidden');
+          el.distCounts.innerHTML = Array.from({ length: config.numberCount }, (_, i) => {
+            const n = i + 1;
+            const c = counts[i] || 0;
+            return `<span class="${toneClass(n)} inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full tone-solid-bg"></span><span>${n}: ${c}</span></span>`;
+          }).join('');
+
+          const recent = history.slice(-14);
+          el.historyChips.innerHTML = recent.map((n, i) => {
+            const isLatest = i === recent.length - 1;
+            const ring = isLatest ? 'ring-2 ring-[var(--foreground)]' : 'opacity-80';
+            return `<span class="${toneClass(n)} tone-solid-bg text-[var(--primary-foreground)] ${ring} min-w-[24px] h-6 px-1 rounded-md text-xs font-bold inline-flex items-center justify-center tabular-nums">${n}</span>`;
+          }).join('');
+        } else {
+          el.historyBar.classList.add('hidden');
+        }
+      }
+
+      function updatePhaseUI() {
+        const d = dict();
+        const showingWork = phase === 'work' || (phase === 'paused' && pausedFromPhase === 'work');
+        const showingRest = phase === 'rest' || (phase === 'paused' && pausedFromPhase === 'rest');
+
+        el.viewIdle.classList.toggle('hidden', phase !== 'idle');
+        el.viewCountdown.classList.toggle('hidden', phase !== 'countdown');
+        el.viewWork.classList.toggle('hidden', !showingWork);
+        el.viewStop.classList.toggle('hidden', phase !== 'set_end');
+        el.viewRest.classList.toggle('hidden', !showingRest);
+        el.viewComplete.classList.toggle('hidden', phase !== 'complete');
+
+        const isActive = phase === 'countdown' || phase === 'work' || phase === 'set_end' || phase === 'rest' || phase === 'paused';
+        el.btnStart.classList.toggle('hidden', isActive);
+        el.btnStart.textContent = phase === 'complete' ? d.startAgain : d.startDrill;
+        el.btnPause.classList.toggle('hidden', phase !== 'work' && phase !== 'rest' && phase !== 'paused');
+        el.btnPause.textContent = phase === 'paused' ? d.resume : d.pause;
+        el.btnCallNow.classList.toggle('hidden', phase !== 'work' || config.muteCallouts);
+        el.btnSkipRest.classList.toggle('hidden', phase !== 'rest');
+        el.btnStop.classList.toggle('hidden', !isActive);
+
+        el.setTimerWrap.classList.toggle('hidden', !(showingWork && config.sessionMode === 'timed'));
+
+        if (phase === 'idle') {
+          clearStageStyle();
+          el.stageDisplay.classList.add('border-dashed');
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] shrink-0';
+          el.statusLabel.textContent = d.ready;
+          el.statClock.textContent = config.sessionMode === 'timed' ? formatClock(config.workSec * 1000) : '00:00';
+        } else if (phase === 'countdown') {
+          clearStageStyle();
+          el.stageDisplay.classList.add('border-dashed');
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--warning)] shrink-0';
+          el.statusLabel.textContent = d.starting;
+        } else if (phase === 'work') {
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--success)] shrink-0';
+          el.statusLabel.textContent = config.sessionMode === 'timed'
+            ? d.workStatusTimed(currentSet, config.totalSets, config.muteCallouts)
+            : (config.muteCallouts ? d.activeTimer : d.activeTraining);
+          updateWorkHintAndMode();
+        } else if (phase === 'set_end') {
+          clearStageStyle();
+          el.stageDisplay.classList.add('stop-accent-bg', 'stop-accent-border');
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--error)] shrink-0';
+          el.statusLabel.textContent = d.setEndStatus(currentSet, config.totalSets);
+          el.statClock.textContent = '00:00';
+          el.stopHeadline.textContent = d.stopBig;
+          el.stopHeadline.classList.remove('animate-call-pop');
+          el.pulseRing.className = 'pointer-events-none absolute inset-3 rounded-2xl border-2 stop-accent-border opacity-0';
+          void el.stopHeadline.offsetWidth;
+          el.stopHeadline.classList.add('animate-call-pop');
+          el.pulseRing.classList.add('animate-pulse-ring');
+          el.stopSub.textContent = config.restSec > 0
+            ? d.stopToRest(currentSet, config.restSec)
+            : d.stopToNext(currentSet);
+        } else if (phase === 'rest') {
+          clearStageStyle();
+          el.stageDisplay.classList.add('rest-accent-bg', 'rest-accent-border');
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--warning)] shrink-0';
+          el.statusLabel.textContent = d.restStatus(currentSet + 1, config.totalSets);
+          el.restNextLabel.textContent = d.restNext(currentSet + 1, config.totalSets);
+        } else if (phase === 'paused') {
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--warning)] shrink-0';
+          el.statusLabel.textContent = pausedFromPhase === 'rest' ? d.restPaused : d.paused;
+          if (pausedFromPhase === 'work') {
+            el.nextHint.textContent = d.hintPaused;
+          }
+        } else if (phase === 'complete') {
+          clearStageStyle();
+          el.stageDisplay.classList.add('border-dashed');
+          el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-[var(--success)] shrink-0';
+          el.statusLabel.textContent = d.complete;
+          el.completeSummary.textContent = config.sessionMode === 'timed'
+            ? d.completeSummaryTimed(config.totalSets, callsMade, formatElapsed(totalActiveWorkMs))
+            : d.completeSummaryOther(callsMade, formatElapsed(totalActiveWorkMs));
+        }
+
+        renderStats();
+      }
+
+      // Smooth progress & clock loop
+      function startAnimationLoop() {
+        if (progressRaf) cancelAnimationFrame(progressRaf);
+
+        function tick() {
+          const now = Date.now();
+          if (phase === 'work') {
+            if (config.sessionMode === 'timed') {
+              const rem = workTimerStarted ? Math.max(0, phaseDeadlineMs - now) : phaseDurationMs;
+              const pct = phaseDurationMs > 0 ? Math.max(0, Math.min(100, (rem / phaseDurationMs) * 100)) : 0;
+              el.setProgressBar.style.width = `${pct}%`;
+              const clockText = formatClock(rem);
+              el.setTimeBig.textContent = clockText;
+              el.statClock.textContent = clockText;
+              if (config.muteCallouts) {
+                el.timerOnlyDisplay.textContent = clockText;
+              }
+            } else {
+              const elapsed = workTimerStarted ? (totalActiveWorkMs + (now - workSegmentStartMs)) : totalActiveWorkMs;
+              const elapsedText = formatElapsed(elapsed);
+              el.statClock.textContent = elapsedText;
+              if (config.muteCallouts) {
+                el.timerOnlyDisplay.textContent = elapsedText;
+              }
+            }
+
+            if (!config.muteCallouts && config.intervalMode === 'fixed' && callWaitMs > 0 && workTimerStarted) {
+              const callRem = Math.max(0, callDeadlineMs - now);
+              const callPct = Math.max(0, Math.min(100, (callRem / callWaitMs) * 100));
+              el.fixedCallBar.style.width = `${callPct}%`;
+            }
+            progressRaf = requestAnimationFrame(tick);
+          } else if (phase === 'rest') {
+            const rem = Math.max(0, phaseDeadlineMs - now);
+            const secCeil = Math.max(0, Math.ceil(rem / 1000));
+            const pct = phaseDurationMs > 0 ? Math.max(0, Math.min(100, (rem / phaseDurationMs) * 100)) : 0;
+            el.restCountdown.textContent = String(secCeil);
+            el.restProgressBar.style.width = `${pct}%`;
+            el.statClock.textContent = formatClock(rem);
+            progressRaf = requestAnimationFrame(tick);
+          }
+        }
+        progressRaf = requestAnimationFrame(tick);
+      }
+
+      // Core drill state transitions
+      function scheduleNextCall(delayOverrideMs) {
+        if (callTimer) clearTimeout(callTimer);
+        if (phase !== 'work' || config.muteCallouts) return;
+
+        const delayMs = typeof delayOverrideMs === 'number' ? delayOverrideMs : getNextDelayMs();
+        callWaitMs = delayMs;
+        callDeadlineMs = Date.now() + delayMs;
+
+        callTimer = setTimeout(() => {
+          if (phase !== 'work' || config.muteCallouts) return;
+          if (config.sessionMode === 'calls' && callsMade >= config.targetCalls) {
+            finishWorkout();
+            return;
+          }
+          triggerCall();
+        }, delayMs);
+      }
+
+      function triggerCall() {
+        if (config.muteCallouts) return;
+        const next = pickNextNumber();
+        currentNum = next;
+        callsMade += 1;
+        counts[next - 1] = (counts[next - 1] || 0) + 1;
+        history.push(next);
+
+        renderActiveNumber(true);
+        renderStats();
+
+        playCallTone(next);
+        speakText(next);
+
+        if (config.sessionMode === 'calls' && callsMade >= config.targetCalls) {
+          const finalWait = getNextDelayMs();
+          callWaitMs = finalWait;
+          callDeadlineMs = Date.now() + finalWait;
+          el.nextHint.textContent = dict().hintFinalCall;
+          callTimer = setTimeout(() => {
+            if (phase === 'work') finishWorkout();
+          }, finalWait);
+        } else {
+          scheduleNextCall();
+        }
+      }
+
+      function beginActiveWorkClock(durationMs) {
+        if (workTimerStarted || phase !== 'work') return;
+        workTimerStarted = true;
+        workSegmentStartMs = Date.now();
+        if (config.sessionMode === 'timed') {
+          phaseDeadlineMs = Date.now() + durationMs;
+          phaseTimer = setTimeout(handleWorkSetExpired, durationMs);
+        }
+        updateWorkHintAndMode();
+      }
+
+      function startWorkSet(durationOverrideMs, isResuming = false, callDelayOverrideMs = null) {
+        if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
+        if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+        clearRestWarnTimers();
+
+        phase = 'work';
+        pausedFromPhase = null;
+        const durationMs = typeof durationOverrideMs === 'number' ? durationOverrideMs : config.workSec * 1000;
+        // Pre-start ready pause applies ONLY before Set 1 begins; Sets 2+ lock strictly to the exact phase boundary
+        const waitBeforeClock = !isResuming && currentSet === 1;
+
+        if (!isResuming) {
+          currentNum = null;
+          phaseDurationMs = durationMs;
+          workTimerStarted = false;
+          el.activeNumber.textContent = dict().readyStandby;
+        }
+
+        if (isResuming || !waitBeforeClock) {
+          workTimerStarted = true;
+          workSegmentStartMs = Date.now();
+          if (config.sessionMode === 'timed') {
+            phaseDeadlineMs = Date.now() + durationMs;
+            phaseTimer = setTimeout(handleWorkSetExpired, durationMs);
+          }
+        }
+
+        updatePhaseUI();
+        if (waitBeforeClock && !config.muteCallouts) {
+          el.nextHint.textContent = dict().hintLeadIn;
+        }
+        startAnimationLoop();
+
+        if (config.muteCallouts) {
+          if (isResuming) return;
+          if (waitBeforeClock) {
+            // Speak opening voice before T=0; fire exact start chime right on T=0 when the clock begins
+            playSetStartCue({
+              setNum: currentSet,
+              totalSets: config.totalSets,
+              tone: false,
+              voice: true,
+              onVoiceDone: () => {
+                callTimer = setTimeout(() => {
+                  if (phase !== 'work') return;
+                  playSetStartToneOnly();
+                  beginActiveWorkClock(durationMs);
+                }, 1200);
+              }
+            });
+          } else {
+            // Exact boundary chime right on T = W + R (voice already played at tail of Rest)
+            playSetStartToneOnly();
+          }
+          return;
+        }
+
+        if (isResuming) {
+          renderActiveNumber(false);
+          if (config.sessionMode === 'calls' && callsMade >= config.targetCalls) {
+            callTimer = setTimeout(() => {
+              if (phase === 'work') finishWorkout();
+            }, Math.max(250, callDelayOverrideMs || 500));
+          } else {
+            scheduleNextCall(Math.max(250, callDelayOverrideMs || getNextDelayMs()));
+          }
+        } else if (waitBeforeClock) {
+          // Set 1: speak "准备，开始训练 / Get ready, start!" + 1.5s pause BEFORE T=0; then fire exact start chime + clock + first number right at T=0
+          playSetStartCue({
+            setNum: currentSet,
+            totalSets: config.totalSets,
+            tone: false,
+            voice: true,
+            onVoiceDone: () => {
+              callTimer = setTimeout(() => {
+                if (phase !== 'work') return;
+                playSetStartToneOnly();
+                beginActiveWorkClock(durationMs);
+                if (!config.muteCallouts) triggerCall();
+              }, 1500);
+            }
+          });
+        } else {
+          // Sets 2+: exact boundary chime + exact work clock + immediate first number right on T = W + R (voice already played before Rest ended)
+          playSetStartToneOnly();
+          triggerCall();
+        }
+      }
+
+      function handleWorkSetExpired() {
+        if (phase !== 'work') return;
+        if (workTimerStarted) {
+          totalActiveWorkMs += Date.now() - workSegmentStartMs;
+        }
+        workTimerStarted = false;
+        if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+        if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
+        if (progressRaf) { cancelAnimationFrame(progressRaf); progressRaf = null; }
+
+        if (currentSet < config.totalSets) {
+          if (config.restSec > 0) {
+            // Start exact rest countdown immediately on T = W so stop chime lands on boundary & all rest speech fits inside restSec
+            startRestPhase(null, false, true);
+          } else {
+            currentSet += 1;
+            startWorkSet();
+          }
+        } else {
+          finishWorkout();
+        }
+      }
+
+      function scheduleRestReadinessTimers(durationMs) {
+        clearRestWarnTimers();
+        const rateFactor = Math.max(0.75, config.rate || 1.05);
+        const nextSetNum = currentSet + 1;
+
+        // 1. Early readiness voice ("休息即将结束，准备") inside Rest when Rest >= 6.5s so it finishes well before the final start prompt
+        if (durationMs >= 6500) {
+          const readyLeadMs = Math.min(durationMs - 2500, Math.max(3800, Math.round(4200 / rateFactor)));
+          const readyAtMs = Math.max(0, durationMs - readyLeadMs);
+          const readyVoiceTimer = setTimeout(() => {
+            if (phase !== 'rest' || restReadySpoken) return;
+            restReadySpoken = true;
+            speakCueWord(voicePhrases().getReady, { delayMs: 0, fallbackText: VOICE_PHRASES['en-US'].getReady });
+          }, readyAtMs);
+          restWarnTimers.push(readyVoiceTimer);
+        }
+
+        // 2. Soft rising readiness beeps at 3s, 2s, 1s left
+        [3, 2, 1].forEach(secLeft => {
+          const triggerInMs = durationMs - secLeft * 1000;
+          if (triggerInMs < -50) return;
+          const timerId = setTimeout(() => {
+            if (phase !== 'rest') return;
+            playReadinessBeep(secLeft);
+            el.restCountdown.classList.remove('animate-call-pop');
+            void el.restCountdown.offsetWidth;
+            el.restCountdown.classList.add('animate-call-pop');
+            el.restNextLabel.textContent = dict().restGetReady(nextSetNum, config.totalSets, secLeft);
+          }, Math.max(0, triggerInMs));
+          restWarnTimers.push(timerId);
+        });
+
+        // 3. Lead-in "第N组，开始 / Set N, go!" voice timed to finish right at Rest=0 so Set N starts cleanly on the exact boundary chime
+        if (durationMs >= 2200) {
+          const nextCueLeadMs = Math.min(durationMs - 800, Math.round(1350 / rateFactor));
+          const nextCueAtMs = Math.max(0, durationMs - nextCueLeadMs);
+          const nextVoiceTimer = setTimeout(() => {
+            if (phase !== 'rest') return;
+            playSetStartCue({
+              setNum: nextSetNum,
+              totalSets: config.totalSets,
+              tone: false,
+              voice: true
+            });
+          }, nextCueAtMs);
+          restWarnTimers.push(nextVoiceTimer);
+        }
+      }
+
+      function startRestPhase(durationOverrideMs, isResuming = false, justFinishedSet = false) {
+        if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
+        if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+        clearRestWarnTimers();
+
+        phase = 'rest';
+        pausedFromPhase = null;
+        lastRestWarningSec = null;
+        if (!isResuming) {
+          restReadySpoken = false;
+        }
+
+        const durationMs = typeof durationOverrideMs === 'number' ? durationOverrideMs : config.restSec * 1000;
+        if (!isResuming) {
+          phaseDurationMs = durationMs;
+        }
+        phaseDeadlineMs = Date.now() + durationMs;
+        scheduleRestReadinessTimers(durationMs);
+
+        phaseTimer = setTimeout(() => {
+          if (phase !== 'rest') return;
+          clearRestWarnTimers();
+          currentSet += 1;
+          startWorkSet();
+        }, durationMs);
+
+        updatePhaseUI();
+        if (justFinishedSet) {
+          // Exact boundary stop chime right at T = W + "本组结束，开始休息" voice inside Rest + brief red flash
+          playSetEndCue({ enteringRest: true, tone: true, voice: true });
+          clearStageStyle();
+          el.stageDisplay.classList.add('stop-accent-bg', 'stop-accent-border');
+          el.restNextLabel.textContent = dict().stopToRest(currentSet, Math.round(durationMs / 1000));
+          const flashTimer = setTimeout(() => {
+            if (phase !== 'rest') return;
+            clearStageStyle();
+            el.stageDisplay.classList.add('rest-accent-bg', 'rest-accent-border');
+            if (!restReadySpoken) {
+              el.restNextLabel.textContent = dict().restNext(currentSet + 1, config.totalSets);
+            }
+          }, Math.min(1500, Math.max(400, durationMs - 3200)));
+          restWarnTimers.push(flashTimer);
+        }
+        startAnimationLoop();
+      }
+
+      function startDrill() {
+        if (config.muteCallouts && config.sessionMode === 'calls') {
+          config.sessionMode = 'timed';
+          saveConfig();
+          renderAllSettings();
+        }
+
+        warmUpSpeech();
+        clearAllTimers();
+        currentSet = 1;
+        currentNum = null;
+        callsMade = 0;
+        totalActiveWorkMs = 0;
+        resetCounts();
+        history = [];
+
+        if (!config.countdownEnabled) {
+          startWorkSet();
+          return;
+        }
+
+        const d = dict();
+        phase = 'countdown';
+        el.countdownSub.textContent = config.sessionMode === 'timed'
+          ? d.countdownSubTimed(config.totalSets, config.workSec)
+          : (config.muteCallouts ? d.countdownSubTimer : d.countdownSubCalls);
+        updatePhaseUI();
+
+        // Optional pre-start visual 3-2-1 with pure tones only (no confusing spoken numbers)
+        let step = 3;
+        function runStep() {
+          if (phase !== 'countdown') return;
+          if (step > 0) {
+            el.countdownNumber.textContent = String(step);
+            el.countdownNumber.classList.remove('animate-call-pop');
+            void el.countdownNumber.offsetWidth;
+            el.countdownNumber.classList.add('animate-call-pop');
+            playReadinessBeep(step);
+            step -= 1;
+            countdownTimer = setTimeout(runStep, 850);
+          } else {
+            startWorkSet();
+          }
+        }
+        runStep();
+      }
+
+      function pauseDrill() {
+        if (phase !== 'work' && phase !== 'rest') return;
+        const now = Date.now();
+        pausedFromPhase = phase;
+        if (phase === 'work') {
+          if (workTimerStarted) {
+            totalActiveWorkMs += now - workSegmentStartMs;
+            remainingPhaseMsOnPause = config.sessionMode === 'timed' ? Math.max(200, phaseDeadlineMs - now) : 0;
+            remainingCallMsOnPause = Math.max(250, callDeadlineMs - now);
+          } else {
+            remainingPhaseMsOnPause = config.sessionMode === 'timed' ? phaseDurationMs : 0;
+            remainingCallMsOnPause = 500;
+          }
+        } else if (phase === 'rest') {
+          remainingPhaseMsOnPause = Math.max(200, phaseDeadlineMs - now);
+        }
+        clearAllTimers();
+        cancelSpeech();
+        phase = 'paused';
+        updatePhaseUI();
+      }
+
+      function resumeDrill() {
+        if (phase !== 'paused') return;
+        ensureAudio();
+        if (pausedFromPhase === 'work') {
+          startWorkSet(
+            config.sessionMode === 'timed' ? remainingPhaseMsOnPause : null,
+            true,
+            remainingCallMsOnPause
+          );
+        } else if (pausedFromPhase === 'rest') {
+          startRestPhase(remainingPhaseMsOnPause, true);
+        }
+      }
+
+      function skipRest() {
+        if (phase !== 'rest') return;
+        clearAllTimers();
+        cancelSpeech();
+        currentSet += 1;
+        startWorkSet();
+      }
+
+      function stopDrill() {
+        clearAllTimers();
+        cancelSpeech();
+        phase = 'idle';
+        pausedFromPhase = null;
+        workTimerStarted = false;
+        currentNum = null;
+        currentSet = 1;
+        updatePhaseUI();
+      }
+
+      function finishWorkout() {
+        if (phase === 'work' && workTimerStarted) {
+          totalActiveWorkMs += Date.now() - workSegmentStartMs;
+        }
+        workTimerStarted = false;
+        clearAllTimers();
+        phase = 'complete';
+        pausedFromPhase = null;
+
+        playCompleteCue();
+        updatePhaseUI();
+      }
+
+      // Event Wiring — Top UI language switch automatically syncs voice language too
+      function setInterfaceAndVoiceLanguage(uiLang) {
+        config.uiLang = uiLang === 'en' ? 'en' : 'zh';
+        config.lang = config.uiLang === 'en' ? 'en-US' : 'zh-CN';
+        config.voiceURI = '';
+        zhVoiceBroken = false;
+        brokenVoiceURIs.clear();
+        populateVoiceSelect();
+        saveConfig();
+        applyUiLanguage();
+        renderAllSettings();
+        updatePhaseUI();
+      }
+
+      el.btnUiZh.addEventListener('click', () => setInterfaceAndVoiceLanguage('zh'));
+      el.btnUiEn.addEventListener('click', () => setInterfaceAndVoiceLanguage('en'));
+
+      el.btnToggleAdvanced.addEventListener('click', () => {
+        advancedOpen = !advancedOpen;
+        el.advancedPanel.classList.toggle('hidden', !advancedOpen);
+        el.btnToggleAdvanced.setAttribute('aria-expanded', String(advancedOpen));
+        el.advancedChevron.style.transform = advancedOpen ? 'rotate(180deg)' : '';
+      });
+
+      el.btnStart.addEventListener('click', startDrill);
+      el.btnPause.addEventListener('click', () => {
+        if (phase === 'work' || phase === 'rest') pauseDrill();
+        else if (phase === 'paused') resumeDrill();
+      });
+      el.btnCallNow.addEventListener('click', () => {
+        if (phase !== 'work' || config.muteCallouts) return;
+        if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+        if (!workTimerStarted) {
+          beginActiveWorkClock(phaseDurationMs || config.workSec * 1000);
+        }
+        if (config.sessionMode === 'calls' && callsMade >= config.targetCalls) {
+          finishWorkout();
+        } else {
+          triggerCall();
+        }
+      });
+      el.btnSkipRest.addEventListener('click', skipRest);
+      el.btnStop.addEventListener('click', stopDrill);
+
+      el.btnTestVoice.addEventListener('click', () => {
+        ensureAudio();
+        const sample = Math.floor(Math.random() * config.numberCount) + 1;
+        playCallTone(sample);
+        speakText(sample);
+      });
+
+      el.btnFocusMode.addEventListener('click', () => {
+        focusMode = !focusMode;
+        el.setupPanels.classList.toggle('hidden', focusMode);
+        el.btnFocusMode.setAttribute('aria-pressed', String(focusMode));
+        el.btnFocusMode.textContent = focusMode ? dict().focusOff : dict().focusOn;
+        el.stageDisplay.classList.toggle('sm:min-h-[380px]', focusMode);
+      });
+
+      el.toggleMuteCallouts.addEventListener('change', (e) => {
+        config.muteCallouts = e.target.checked;
+        saveConfig();
+        if (phase === 'work') {
+          if (config.muteCallouts) {
+            if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+            cancelSpeech();
+            if (!workTimerStarted) beginActiveWorkClock(phaseDurationMs || config.workSec * 1000);
+          } else {
+            if (!workTimerStarted) beginActiveWorkClock(phaseDurationMs || config.workSec * 1000);
+            triggerCall();
+          }
+          updatePhaseUI();
+        }
+        renderAllSettings();
+      });
+
+      // Number count events
+      el.btnCountDec.addEventListener('click', () => setNumberCount(config.numberCount - 1));
+      el.btnCountInc.addEventListener('click', () => setNumberCount(config.numberCount + 1));
+      el.inputNumberCount.addEventListener('change', (e) => setNumberCount(e.target.value));
+
+      el.toggleNoRepeat.addEventListener('change', (e) => {
+        config.noRepeat = e.target.checked;
+        saveConfig();
+      });
+      el.toggleCountdown.addEventListener('change', (e) => {
+        config.countdownEnabled = e.target.checked;
+        saveConfig();
+      });
+
+      // Interval events
+      el.modeRandom.addEventListener('click', () => {
+        config.intervalMode = 'random';
+        saveConfig();
+        renderAllSettings();
+        updatePhaseUI();
+      });
+      el.modeFixed.addEventListener('click', () => {
+        config.intervalMode = 'fixed';
+        saveConfig();
+        renderAllSettings();
+        updatePhaseUI();
+      });
+
+      document.querySelectorAll('.interval-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          config.intervalMode = 'random';
+          config.minDelay = parseFloat(btn.dataset.min);
+          config.maxDelay = parseFloat(btn.dataset.max);
+          saveConfig();
+          renderAllSettings();
+          updatePhaseUI();
+        });
+      });
+
+      document.querySelectorAll('.fixed-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          config.intervalMode = 'fixed';
+          config.fixedDelay = parseFloat(btn.dataset.fixed);
+          saveConfig();
+          renderAllSettings();
+          updatePhaseUI();
+        });
+      });
+
+      el.inputMinDelay.addEventListener('input', (e) => {
+        config.minDelay = parseFloat(e.target.value);
+        if (config.minDelay > config.maxDelay) config.maxDelay = config.minDelay;
+        saveConfig();
+        renderAllSettings();
+      });
+      el.inputMaxDelay.addEventListener('input', (e) => {
+        config.maxDelay = parseFloat(e.target.value);
+        if (config.maxDelay < config.minDelay) config.minDelay = config.maxDelay;
+        saveConfig();
+        renderAllSettings();
+      });
+      el.inputFixedDelay.addEventListener('input', (e) => {
+        config.fixedDelay = parseFloat(e.target.value);
+        saveConfig();
+        renderAllSettings();
+      });
+
+      // Session mode events
+      el.sessionTimed.addEventListener('click', () => {
+        config.sessionMode = 'timed';
+        saveConfig();
+        renderAllSettings();
+        updatePhaseUI();
+      });
+      el.sessionCalls.addEventListener('click', () => {
+        config.sessionMode = 'calls';
+        saveConfig();
+        renderAllSettings();
+        updatePhaseUI();
+      });
+      el.sessionEndless.addEventListener('click', () => {
+        config.sessionMode = 'endless';
+        saveConfig();
+        renderAllSettings();
+        updatePhaseUI();
+      });
+
+      el.btnWorkDec.addEventListener('click', () => {
+        config.workSec = clampInt(config.workSec - 5, 1, 600, 45);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.btnWorkInc.addEventListener('click', () => {
+        config.workSec = clampInt(config.workSec + 5, 1, 600, 45);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.inputWorkSec.addEventListener('change', (e) => {
+        config.workSec = clampInt(e.target.value, 1, 600, 45);
+        saveConfig();
+        renderAllSettings();
+      });
+
+      el.btnSetsDec.addEventListener('click', () => {
+        config.totalSets = clampInt(config.totalSets - 1, 1, 20, 4);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.btnSetsInc.addEventListener('click', () => {
+        config.totalSets = clampInt(config.totalSets + 1, 1, 20, 4);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.inputSets.addEventListener('change', (e) => {
+        config.totalSets = clampInt(e.target.value, 1, 20, 4);
+        saveConfig();
+        renderAllSettings();
+      });
+
+      el.btnRestDec.addEventListener('click', () => {
+        config.restSec = clampInt(config.restSec - 5, 0, 180, 15);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.btnRestInc.addEventListener('click', () => {
+        config.restSec = clampInt(config.restSec + 5, 0, 180, 15);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.inputRestSec.addEventListener('change', (e) => {
+        config.restSec = clampInt(e.target.value, 0, 180, 15);
+        saveConfig();
+        renderAllSettings();
+      });
+
+      el.inputTargetCalls.addEventListener('change', (e) => {
+        config.targetCalls = clampInt(e.target.value, 1, 500, 20);
+        saveConfig();
+        renderAllSettings();
+      });
+      document.querySelectorAll('.calls-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          config.targetCalls = clampInt(btn.dataset.calls, 1, 500, 20);
+          saveConfig();
+          renderAllSettings();
+        });
+      });
+
+      // Voice events
+      el.selectLang.addEventListener('change', (e) => {
+        config.lang = e.target.value;
+        config.voiceURI = '';
+        zhVoiceBroken = false;
+        brokenVoiceURIs.clear();
+        populateVoiceSelect();
+        saveConfig();
+        renderAllSettings();
+      });
+      el.selectAudioMode.addEventListener('change', (e) => {
+        config.audioMode = e.target.value;
+        saveConfig();
+        renderAllSettings();
+      });
+      el.selectVoice.addEventListener('change', (e) => {
+        config.voiceURI = e.target.value;
+        zhVoiceBroken = false;
+        if (config.voiceURI) brokenVoiceURIs.delete(config.voiceURI);
+        else brokenVoiceURIs.clear();
+        saveConfig();
+        updateVoiceDiag();
+      });
+      el.inputRate.addEventListener('input', (e) => {
+        config.rate = parseFloat(e.target.value);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.toggleTransitionCues.addEventListener('change', (e) => {
+        config.transitionCues = e.target.checked;
+        saveConfig();
+        renderAllSettings();
+      });
+      el.toggleVoiceCues.addEventListener('change', (e) => {
+        config.voiceCues = e.target.checked;
+        saveConfig();
+        renderAllSettings();
+      });
+      el.inputCueVol.addEventListener('input', (e) => {
+        config.cueVolume = parseFloat(e.target.value);
+        saveConfig();
+        renderAllSettings();
+      });
+      el.selectCueStyle.addEventListener('change', (e) => {
+        config.cueStyle = e.target.value;
+        saveConfig();
+        playSetEndCue({ force: true, enteringRest: true });
+      });
+      el.btnTestStopCue.addEventListener('click', () => {
+        ensureAudio();
+        playSetEndCue({ force: true, enteringRest: true });
+      });
+      el.btnTestWarnCue.addEventListener('click', () => {
+        ensureAudio();
+        playReadinessBeep(3, { force: true });
+        speakCueWord(voicePhrases().getReady, { force: true, delayMs: 0, fallbackText: VOICE_PHRASES['en-US'].getReady });
+        setTimeout(() => playReadinessBeep(2, { force: true }), 850);
+        setTimeout(() => playReadinessBeep(1, { force: true }), 1700);
+      });
+      el.btnTestGoCue.addEventListener('click', () => {
+        ensureAudio();
+        playSetStartCue({ force: true, setNum: 2, totalSets: 4 });
+      });
+      el.btnTestDoneCue.addEventListener('click', () => {
+        ensureAudio();
+        playCompleteCue({ force: true });
+      });
+
+      el.btnResetDefaults.addEventListener('click', () => {
+        config = { ...DEFAULT_CONFIG };
+        zhVoiceBroken = false;
+        brokenVoiceURIs.clear();
+        resetCounts();
+        saveConfig();
+        applyUiLanguage();
+        populateVoiceSelect();
+        renderAllSettings();
+        updatePhaseUI();
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (phase === 'idle' || phase === 'complete') startDrill();
+          else if (phase === 'work' || phase === 'rest') pauseDrill();
+          else if (phase === 'paused') resumeDrill();
+        } else if (e.code === 'Escape' && phase !== 'idle') {
+          stopDrill();
+        } else if (e.code === 'Enter') {
+          if (phase === 'rest') skipRest();
+          else if (phase === 'work' && !config.muteCallouts) {
+            if (callTimer) { clearTimeout(callTimer); callTimer = null; }
+            triggerCall();
+          }
+        }
+      });
+
+      // Initialize UI
+      applyUiLanguage();
+      renderAllSettings();
+      updatePhaseUI();
+    })();
+  </script>
+</body>
+</html>
